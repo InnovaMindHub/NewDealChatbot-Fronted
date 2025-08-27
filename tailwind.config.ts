@@ -24,6 +24,21 @@ export default {
 				ring: 'hsl(var(--ring))',
 				background: 'hsl(var(--background))',
 				foreground: 'hsl(var(--foreground))',
+				
+				'css-orange': {
+					DEFAULT: 'hsl(var(--css-orange))',
+					dark: 'hsl(var(--css-orange-dark))',
+					light: 'hsl(var(--css-orange-light))',
+				},
+				'css-red': {
+					DEFAULT: 'hsl(var(--css-red))',
+					dark: 'hsl(var(--css-red-dark))',
+				},
+				'css-blue': {
+					DEFAULT: 'hsl(var(--css-blue))',
+					dark: 'hsl(var(--css-blue-dark))',
+				},
+				
 				primary: {
 					DEFAULT: 'hsl(var(--primary))',
 					foreground: 'hsl(var(--primary-foreground))'
