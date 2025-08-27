@@ -3,6 +3,7 @@ import HeroSection from "@/components/HeroSection";
 import MissionSection from "@/components/MissionSection";
 import ServicesSection from "@/components/ServicesSection";
 import Footer from "@/components/Footer";
+import ChatBot from "@/components/ChatBot";
 
 const Index = () => {
   return (
@@ -12,6 +13,7 @@ const Index = () => {
       <MissionSection />
       <ServicesSection />
       <Footer />
+      <ChatBot />
     </div>
   );
 };
