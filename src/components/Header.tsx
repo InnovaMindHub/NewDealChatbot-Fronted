@@ -8,9 +8,10 @@ const Header = () => {
         <div className="flex justify-between items-center py-2 text-sm">
           <div className="font-semibold">CSS – IPRES</div>
           <nav className="flex gap-4">
-            <a href="#" className="hover:underline">Accueil</a>
+            <a href="/" className="hover:underline">Accueil</a>
             <a href="#" className="hover:underline">Qui sommes-nous ?</a>
             <a href="#" className="hover:underline">Actualité</a>
+            <a href="/rag" className="hover:underline">RAG Management</a>
             <a href="#" className="hover:underline">Contact</a>
           </nav>
         </div>

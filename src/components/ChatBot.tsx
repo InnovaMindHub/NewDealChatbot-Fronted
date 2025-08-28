@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Bot, User } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { ragApiService } from '@/services/ragApi';
+import { useNavigate } from 'react-router-dom';
 
 interface Message {
   id: number;
@@ -14,6 +16,7 @@ interface Message {
 
 const ChatBot = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 1,
@@ -33,12 +36,13 @@ const ChatBot = () => {
     scrollToBottom();
   }, [messages]);
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (inputValue.trim() === '') return;
 
+    const userQuestion = inputValue;
     const newMessage: Message = {
       id: messages.length + 1,
-      text: inputValue,
+      text: userQuestion,
       isBot: false,
       timestamp: new Date()
     };
@@ -46,16 +50,52 @@ const ChatBot = () => {
     setMessages(prev => [...prev, newMessage]);
     setInputValue('');
 
-    // Simulate bot response
-    setTimeout(() => {
-      const botResponse: Message = {
-        id: messages.length + 2,
-        text: getBotResponse(inputValue),
-        isBot: true,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, botResponse]);
-    }, 1000);
+    // Add loading message
+    const loadingMessage: Message = {
+      id: messages.length + 2,
+      text: "Je réfléchis...",
+      isBot: true,
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, loadingMessage]);
+
+    try {
+      // Call RAG API
+      const response = await ragApiService.askMultimodalQuestion(
+        userQuestion,
+        ['document'],
+        false,
+        'openai',
+        5,
+        0.7,
+        1000
+      );
+
+      // Remove loading message and add real response
+      setMessages(prev => {
+        const withoutLoading = prev.slice(0, -1);
+        const botResponse: Message = {
+          id: prev.length,
+          text: response.answer || "Je n'ai pas pu traiter votre demande. Veuillez réessayer.",
+          isBot: true,
+          timestamp: new Date()
+        };
+        return [...withoutLoading, botResponse];
+      });
+    } catch (error) {
+      console.error('Erreur lors de l\'appel à l\'API RAG:', error);
+      // Remove loading message and add error response
+      setMessages(prev => {
+        const withoutLoading = prev.slice(0, -1);
+        const errorResponse: Message = {
+          id: prev.length,
+          text: "Désolé, je rencontre des difficultés techniques. Veuillez réessayer plus tard.",
+          isBot: true,
+          timestamp: new Date()
+        };
+        return [...withoutLoading, errorResponse];
+      });
+    }
   };
 
   const getBotResponse = (userMessage: string): string => {
@@ -105,14 +145,25 @@ const ChatBot = () => {
                 <Bot className="h-5 w-5" />
                 <CardTitle className="text-lg font-semibold">Assistant CSS-IPRES</CardTitle>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsOpen(false)}
-                className="h-8 w-8 text-white hover:bg-white/20"
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => navigate('/chat')}
+                  className="h-8 w-8 text-white hover:bg-white/20"
+                  title="Ouvrir le chat avancé"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setIsOpen(false)}
+                  className="h-8 w-8 text-white hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
             <div className="flex items-center gap-1 text-sm text-white/90">
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
@@ -178,8 +229,16 @@ const ChatBot = () => {
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="text-xs text-muted-foreground mt-2 text-center">
-                Assistant automatique - Réponses instantanées
+              <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
+                <span>Assistant automatique - Réponses instantanées</span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => navigate('/chat')}
+                  className="h-auto p-0 text-xs text-css-orange hover:text-css-orange-dark"
+                >
+                  Chat avancé
+                </Button>
               </div>
             </div>
           </CardContent>

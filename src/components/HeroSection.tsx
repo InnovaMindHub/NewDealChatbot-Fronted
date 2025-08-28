@@ -1,8 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { ChevronRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import heroImage from "@/assets/hero-image.jpg";
+import cssIpresIcon from "@/assets/css-ipres-icon.svg";
 
 const HeroSection = () => {
+  const navigate = useNavigate();
   return (
     <section className="relative min-h-[600px] bg-gradient-to-r from-gray-50 to-gray-100 overflow-hidden">
       <div className="container mx-auto px-4 py-12">
@@ -18,10 +21,18 @@ const HeroSection = () => {
               <span className="block">CSS/IPRES</span>
             </h1>
             
-            <div className="pt-4">
+            <div className="pt-4 flex flex-col sm:flex-row gap-4">
               <Button className="bg-css-blue hover:bg-css-blue-dark text-white px-8 py-6 text-lg group">
                 EN SAVOIR PLUS
                 <ChevronRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
+              </Button>
+              <Button 
+                onClick={() => navigate('/chat')}
+                variant="outline" 
+                className="border-css-orange text-css-orange hover:bg-css-orange hover:text-white px-8 py-6 text-lg group"
+              >
+                Discuter avec notre IA
+                <img src={cssIpresIcon} alt="IA CSS-IPRES" className="ml-2 h-5 w-5 group-hover:scale-110 transition-transform" />
               </Button>
             </div>
           </div>
