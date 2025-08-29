@@ -65,7 +65,7 @@ const ChatBot = () => {
         userQuestion,
         ['document'],
         false,
-        'openai',
+        'deepseek',
         5,
         0.7,
         1000
