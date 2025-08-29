@@ -19,7 +19,7 @@ export const DEFAULT_CHAT_CONFIG: ChatConfig = {
   endpoint: 'ask-multimodal-question',
   contentTypes: ['document'],
   includeImages: false,
-  provider: "deepseek",
+  provider: 'deepseek',
   topK: 5,
   temperature: 0.7,
   maxTokens: 1000,
