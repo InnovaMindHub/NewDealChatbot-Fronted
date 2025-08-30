@@ -76,6 +76,45 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
+				},
+				
+				// Monitoring colors
+				'monitoring-success': {
+					DEFAULT: 'var(--monitoring-success)',
+					light: 'var(--monitoring-success-light)',
+					dark: 'var(--monitoring-success-dark)'
+				},
+				'monitoring-warning': {
+					DEFAULT: 'var(--monitoring-warning)',
+					light: 'var(--monitoring-warning-light)',
+					dark: 'var(--monitoring-warning-dark)'
+				},
+				'monitoring-error': {
+					DEFAULT: 'var(--monitoring-error)',
+					light: 'var(--monitoring-error-light)',
+					dark: 'var(--monitoring-error-dark)'
+				},
+				'monitoring-info': {
+					DEFAULT: 'var(--monitoring-info)',
+					light: 'var(--monitoring-info-light)',
+					dark: 'var(--monitoring-info-dark)'
+				},
+				'monitoring-text': {
+					primary: 'var(--monitoring-text-primary)',
+					secondary: 'var(--monitoring-text-secondary)',
+					tertiary: 'var(--monitoring-text-tertiary)',
+					muted: 'var(--monitoring-text-muted)'
+				},
+				'monitoring-bg': {
+					primary: 'var(--monitoring-bg-primary)',
+					secondary: 'var(--monitoring-bg-secondary)',
+					tertiary: 'var(--monitoring-bg-tertiary)',
+					accent: 'var(--monitoring-bg-accent)'
+				},
+				'monitoring-border': {
+					light: 'var(--monitoring-border-light)',
+					medium: 'var(--monitoring-border-medium)',
+					dark: 'var(--monitoring-border-dark)'
 				}
 			},
 			borderRadius: {

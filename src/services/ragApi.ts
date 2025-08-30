@@ -11,7 +11,10 @@ import {
   StreamChunk,
   SearchByImageRequest,
   AnalyzeImageRequest,
-  MultimodalWithImageRequest
+  MultimodalWithImageRequest,
+  DashboardMetrics,
+  DashboardAlertsResponse,
+  DashboardHealthSummary
 } from '../types/api';
 
 const API_BASE_URL = 'http://localhost:8000';
@@ -481,6 +484,65 @@ class RAGApiService {
     const response = await fetch(`${this.baseUrl}/multimodal`);
     if (!response.ok) throw new Error('Failed to fetch multimodal info');
     return response.json();
+  }
+
+  // Dashboard monitoring endpoints
+  
+  // Get dashboard metrics
+  async getDashboardMetrics(): Promise<DashboardMetrics> {
+    console.log('🔍 [RAG API] Dashboard Metrics - Début de l\'appel vers /dashboard/api/metrics');
+    try {
+      const response = await fetch(`${this.baseUrl}/dashboard/api/metrics`);
+      console.log('📡 [RAG API] Dashboard Metrics - Réponse reçue:', response.status, response.statusText);
+      if (!response.ok) {
+        console.error('❌ [RAG API] Dashboard Metrics - Échec:', response.statusText);
+        throw new Error('Failed to fetch dashboard metrics');
+      }
+      const data = await response.json();
+      console.log('✅ [RAG API] Dashboard Metrics - Succès:', data);
+      return data;
+    } catch (error) {
+      console.error('💥 [RAG API] Dashboard Metrics - Erreur:', error);
+      throw error;
+    }
+  }
+
+  // Get dashboard alerts
+  async getDashboardAlerts(): Promise<DashboardAlertsResponse> {
+    console.log('🔍 [RAG API] Dashboard Alerts - Début de l\'appel vers /dashboard/api/alerts');
+    try {
+      const response = await fetch(`${this.baseUrl}/dashboard/api/alerts`);
+      console.log('📡 [RAG API] Dashboard Alerts - Réponse reçue:', response.status, response.statusText);
+      if (!response.ok) {
+        console.error('❌ [RAG API] Dashboard Alerts - Échec:', response.statusText);
+        throw new Error('Failed to fetch dashboard alerts');
+      }
+      const data = await response.json();
+      console.log('✅ [RAG API] Dashboard Alerts - Succès:', data);
+      return data;
+    } catch (error) {
+      console.error('💥 [RAG API] Dashboard Alerts - Erreur:', error);
+      throw error;
+    }
+  }
+
+  // Get dashboard health summary
+  async getDashboardHealthSummary(): Promise<DashboardHealthSummary> {
+    console.log('🔍 [RAG API] Dashboard Health Summary - Début de l\'appel vers /dashboard/api/health-summary');
+    try {
+      const response = await fetch(`${this.baseUrl}/dashboard/api/health-summary`);
+      console.log('📡 [RAG API] Dashboard Health Summary - Réponse reçue:', response.status, response.statusText);
+      if (!response.ok) {
+        console.error('❌ [RAG API] Dashboard Health Summary - Échec:', response.statusText);
+        throw new Error('Failed to fetch dashboard health summary');
+      }
+      const data = await response.json();
+      console.log('✅ [RAG API] Dashboard Health Summary - Succès:', data);
+      return data;
+    } catch (error) {
+      console.error('💥 [RAG API] Dashboard Health Summary - Erreur:', error);
+      throw error;
+    }
   }
 }
 

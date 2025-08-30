@@ -151,3 +151,101 @@ export interface MultimodalWithImageRequest {
   max_tokens?: number;
   query_image?: File;
 }
+
+// Dashboard monitoring types
+export interface DashboardMetrics {
+  timestamp: string;
+  system: {
+    cpu_percent: number;
+    memory_percent: number;
+    memory_used_gb: number;
+    memory_total_gb: number;
+    disk_percent: number;
+    disk_used_gb: number;
+    disk_total_gb: number;
+  };
+  metrics_collector: {
+    timestamp: string;
+    counters: {
+      api_requests_total: number;
+    };
+    gauges: {
+      cpu_percent: number;
+      memory_percent: number;
+      disk_usage_percent: number;
+    };
+    histograms: Record<string, any>;
+    timers: Record<string, any>;
+    api_metrics: {
+      total_requests: number;
+      successful_requests: number;
+      failed_requests: number;
+      avg_response_time: number;
+      requests_per_minute: number;
+      active_connections: number;
+      timestamp: string;
+    };
+    rag_metrics: {
+      total_queries: number;
+      predefined_qa_hits: number;
+      rag_queries: number;
+      cache_hits: number;
+      cache_misses: number;
+      avg_embedding_time: number;
+      avg_llm_time: number;
+      avg_total_time: number;
+      timestamp: string;
+    };
+    system_performance: {
+      cpu_percent: number;
+      memory_percent: number;
+      memory_used_mb: number;
+      memory_available_mb: number;
+      disk_usage_percent: number;
+      network_bytes_sent: number;
+      network_bytes_recv: number;
+      timestamp: string;
+    };
+  };
+  status: string;
+}
+
+export interface DashboardAlert {
+  level: string;
+  component: string;
+  message: string;
+}
+
+export interface DashboardAlertsResponse {
+  alerts: DashboardAlert[];
+  timestamp: string;
+  status: string;
+}
+
+export interface DashboardHealthSummary {
+  overall_status: string;
+  components: {
+    system_resources: {
+      status: string;
+      details: string;
+    };
+    redis: {
+      status: string;
+      details: string;
+    };
+    ai_models: {
+      status: string;
+      details: string;
+    };
+    database: {
+      status: string;
+      details: string;
+    };
+    api_endpoints: {
+      status: string;
+      details: string;
+    };
+  };
+  timestamp: string;
+  status: string;
+}

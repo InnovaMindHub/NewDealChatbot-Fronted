@@ -1,0 +1,442 @@
+/* Monitoring Dashboard Theme */
+/* Variables CSS pour le système de design du monitoring */
+
+/* Import des styles de monitoring */
+@import './monitoring-animations.css';
+@import './monitoring-responsive.css';
+@import './monitoring-accessibility.css';
+
+:root {
+  /* === COULEURS PRINCIPALES === */
+  /* Status Colors */
+  --monitoring-success: #10b981;
+  --monitoring-success-light: #d1fae5;
+  --monitoring-success-dark: #047857;
+  
+  --monitoring-warning: #f59e0b;
+  --monitoring-warning-light: #fef3c7;
+  --monitoring-warning-dark: #d97706;
+  
+  --monitoring-error: #ef4444;
+  --monitoring-error-light: #fee2e2;
+  --monitoring-error-dark: #dc2626;
+  
+  --monitoring-info: #3b82f6;
+  --monitoring-info-light: #dbeafe;
+  --monitoring-info-dark: #2563eb;
+  
+  /* Neutral Colors */
+  --monitoring-gray-50: #f9fafb;
+  --monitoring-gray-100: #f3f4f6;
+  --monitoring-gray-200: #e5e7eb;
+  --monitoring-gray-300: #d1d5db;
+  --monitoring-gray-400: #9ca3af;
+  --monitoring-gray-500: #6b7280;
+  --monitoring-gray-600: #4b5563;
+  --monitoring-gray-700: #374151;
+  --monitoring-gray-800: #1f2937;
+  --monitoring-gray-900: #111827;
+  
+  /* Background Colors */
+  --monitoring-bg-primary: #ffffff;
+  --monitoring-bg-secondary: #f9fafb;
+  --monitoring-bg-tertiary: #f3f4f6;
+  --monitoring-bg-accent: #f0f9ff;
+  
+  /* Border Colors */
+  --monitoring-border-light: #e5e7eb;
+  --monitoring-border-medium: #d1d5db;
+  --monitoring-border-dark: #9ca3af;
+  
+  /* Text Colors */
+  --monitoring-text-primary: #111827;
+  --monitoring-text-secondary: #4b5563;
+  --monitoring-text-tertiary: #6b7280;
+  --monitoring-text-muted: #9ca3af;
+  
+  /* === ESPACEMENTS === */
+  /* Spacing Scale */
+  --monitoring-space-xs: 0.25rem;   /* 4px */
+  --monitoring-space-sm: 0.5rem;    /* 8px */
+  --monitoring-space-md: 0.75rem;   /* 12px */
+  --monitoring-space-lg: 1rem;      /* 16px */
+  --monitoring-space-xl: 1.5rem;    /* 24px */
+  --monitoring-space-2xl: 2rem;     /* 32px */
+  --monitoring-space-3xl: 3rem;     /* 48px */
+  
+  /* Component Spacing */
+  --monitoring-card-padding: var(--monitoring-space-xl);
+  --monitoring-card-gap: var(--monitoring-space-lg);
+  --monitoring-section-gap: var(--monitoring-space-2xl);
+  --monitoring-element-gap: var(--monitoring-space-md);
+  
+  /* === TYPOGRAPHIE === */
+  /* Font Sizes */
+  --monitoring-text-xs: 0.75rem;    /* 12px */
+  --monitoring-text-sm: 0.875rem;   /* 14px */
+  --monitoring-text-base: 1rem;     /* 16px */
+  --monitoring-text-lg: 1.125rem;   /* 18px */
+  --monitoring-text-xl: 1.25rem;    /* 20px */
+  --monitoring-text-2xl: 1.5rem;    /* 24px */
+  --monitoring-text-3xl: 1.875rem;  /* 30px */
+  
+  /* Font Weights */
+  --monitoring-font-normal: 400;
+  --monitoring-font-medium: 500;
+  --monitoring-font-semibold: 600;
+  --monitoring-font-bold: 700;
+  
+  /* Line Heights */
+  --monitoring-leading-tight: 1.25;
+  --monitoring-leading-normal: 1.5;
+  --monitoring-leading-relaxed: 1.75;
+  
+  /* === BORDURES ET RAYONS === */
+  /* Border Radius */
+  --monitoring-radius-sm: 0.25rem;   /* 4px */
+  --monitoring-radius-md: 0.375rem;  /* 6px */
+  --monitoring-radius-lg: 0.5rem;    /* 8px */
+  --monitoring-radius-xl: 0.75rem;   /* 12px */
+  --monitoring-radius-2xl: 1rem;     /* 16px */
+  
+  /* Border Widths */
+  --monitoring-border-thin: 1px;
+  --monitoring-border-medium: 2px;
+  --monitoring-border-thick: 4px;
+  
+  /* === OMBRES === */
+  /* Shadow Scale */
+  --monitoring-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --monitoring-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --monitoring-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --monitoring-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  
+  /* Component Shadows */
+  --monitoring-card-shadow: var(--monitoring-shadow-sm);
+  --monitoring-card-shadow-hover: var(--monitoring-shadow-md);
+  --monitoring-modal-shadow: var(--monitoring-shadow-xl);
+  
+  /* === TRANSITIONS === */
+  /* Timing Functions */
+  --monitoring-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --monitoring-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --monitoring-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* Duration */
+  --monitoring-duration-fast: 150ms;
+  --monitoring-duration-normal: 200ms;
+  --monitoring-duration-slow: 300ms;
+  
+  /* Common Transitions */
+  --monitoring-transition-all: all var(--monitoring-duration-normal) var(--monitoring-ease-in-out);
+  --monitoring-transition-colors: color var(--monitoring-duration-fast) var(--monitoring-ease-in-out),
+                                  background-color var(--monitoring-duration-fast) var(--monitoring-ease-in-out),
+                                  border-color var(--monitoring-duration-fast) var(--monitoring-ease-in-out);
+  --monitoring-transition-shadow: box-shadow var(--monitoring-duration-normal) var(--monitoring-ease-in-out);
+  --monitoring-transition-transform: transform var(--monitoring-duration-normal) var(--monitoring-ease-in-out);
+  
+  /* === Z-INDEX === */
+  --monitoring-z-dropdown: 1000;
+  --monitoring-z-modal: 1050;
+  --monitoring-z-tooltip: 1100;
+  --monitoring-z-notification: 1150;
+}
+
+/* === CLASSES UTILITAIRES === */
+
+/* Status Indicators */
+.monitoring-status-healthy {
+  color: var(--monitoring-success);
+  background-color: var(--monitoring-success-light);
+  border-color: var(--monitoring-success);
+}
+
+.monitoring-status-warning {
+  color: var(--monitoring-warning-dark);
+  background-color: var(--monitoring-warning-light);
+  border-color: var(--monitoring-warning);
+}
+
+.monitoring-status-critical {
+  color: var(--monitoring-error-dark);
+  background-color: var(--monitoring-error-light);
+  border-color: var(--monitoring-error);
+}
+
+.monitoring-status-info {
+  color: var(--monitoring-info-dark);
+  background-color: var(--monitoring-info-light);
+  border-color: var(--monitoring-info);
+}
+
+/* Card Styles */
+.monitoring-card {
+  background-color: var(--monitoring-bg-primary);
+  border: var(--monitoring-border-thin) solid var(--monitoring-border-light);
+  border-radius: var(--monitoring-radius-lg);
+  box-shadow: var(--monitoring-card-shadow);
+  padding: var(--monitoring-card-padding);
+  transition: var(--monitoring-transition-shadow);
+}
+
+.monitoring-card:hover {
+  box-shadow: var(--monitoring-card-shadow-hover);
+}
+
+.monitoring-card-header {
+  margin-bottom: var(--monitoring-space-lg);
+  padding-bottom: var(--monitoring-space-lg);
+  border-bottom: var(--monitoring-border-thin) solid var(--monitoring-border-light);
+}
+
+.monitoring-card-title {
+  font-size: var(--monitoring-text-lg);
+  font-weight: var(--monitoring-font-semibold);
+  color: var(--monitoring-text-primary);
+  line-height: var(--monitoring-leading-tight);
+}
+
+.monitoring-card-description {
+  font-size: var(--monitoring-text-sm);
+  color: var(--monitoring-text-secondary);
+  margin-top: var(--monitoring-space-xs);
+}
+
+/* Metric Display */
+.monitoring-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--monitoring-space-md);
+  background-color: var(--monitoring-bg-secondary);
+  border-radius: var(--monitoring-radius-md);
+  margin-bottom: var(--monitoring-space-sm);
+}
+
+.monitoring-metric-label {
+  font-size: var(--monitoring-text-sm);
+  color: var(--monitoring-text-secondary);
+  font-weight: var(--monitoring-font-medium);
+}
+
+.monitoring-metric-value {
+  font-size: var(--monitoring-text-base);
+  color: var(--monitoring-text-primary);
+  font-weight: var(--monitoring-font-semibold);
+}
+
+/* Progress Bars */
+.monitoring-progress {
+  width: 100%;
+  height: 8px;
+  background-color: var(--monitoring-gray-200);
+  border-radius: var(--monitoring-radius-sm);
+  overflow: hidden;
+}
+
+.monitoring-progress-bar {
+  height: 100%;
+  transition: var(--monitoring-transition-all);
+  border-radius: var(--monitoring-radius-sm);
+}
+
+.monitoring-progress-bar.healthy {
+  background-color: var(--monitoring-success);
+}
+
+.monitoring-progress-bar.warning {
+  background-color: var(--monitoring-warning);
+}
+
+.monitoring-progress-bar.critical {
+  background-color: var(--monitoring-error);
+}
+
+/* Badges */
+.monitoring-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--monitoring-space-xs);
+  padding: var(--monitoring-space-xs) var(--monitoring-space-sm);
+  font-size: var(--monitoring-text-xs);
+  font-weight: var(--monitoring-font-medium);
+  border-radius: var(--monitoring-radius-md);
+  border: var(--monitoring-border-thin) solid transparent;
+}
+
+/* Loading States */
+.monitoring-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--monitoring-gray-200) 25%,
+    var(--monitoring-gray-100) 50%,
+    var(--monitoring-gray-200) 75%
+  );
+  background-size: 200% 100%;
+  animation: monitoring-skeleton-loading 1.5s infinite;
+  border-radius: var(--monitoring-radius-md);
+}
+
+@keyframes monitoring-skeleton-loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ==========================================================================
+   ANIMATIONS ET TRANSITIONS
+   ========================================================================== */
+
+/* Variables d'animation étendues */
+:root {
+  --transition-all: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-bounce: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+/* Animations de base améliorées */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 5px var(--monitoring-primary-alpha);
+  }
+  50% {
+    box-shadow: 0 0 20px var(--monitoring-primary-alpha), 0 0 30px var(--monitoring-primary-alpha);
+  }
+}
+
+/* Classes d'animation */
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.4s ease-out;
+}
+
+.animate-scale-in {
+  animation: scale-in 0.3s ease-out;
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+
+/* Animations */
+.monitoring-fade-in {
+  animation: monitoring-fade-in var(--monitoring-duration-normal) var(--monitoring-ease-out);
+}
+
+@keyframes monitoring-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.monitoring-pulse {
+  animation: monitoring-pulse 2s infinite;
+}
+
+@keyframes monitoring-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  :root {
+    --monitoring-card-padding: var(--monitoring-space-lg);
+    --monitoring-section-gap: var(--monitoring-space-xl);
+  }
+  
+  .monitoring-card-title {
+    font-size: var(--monitoring-text-base);
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --monitoring-card-padding: var(--monitoring-space-md);
+    --monitoring-section-gap: var(--monitoring-space-lg);
+  }
+}
+
+/* Dark Mode Support */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --monitoring-bg-primary: #1f2937;
+    --monitoring-bg-secondary: #111827;
+    --monitoring-bg-tertiary: #0f172a;
+    --monitoring-bg-accent: #1e293b;
+    
+    --monitoring-text-primary: #f9fafb;
+    --monitoring-text-secondary: #d1d5db;
+    --monitoring-text-tertiary: #9ca3af;
+    --monitoring-text-muted: #6b7280;
+    
+    --monitoring-border-light: #374151;
+    --monitoring-border-medium: #4b5563;
+    --monitoring-border-dark: #6b7280;
+    
+    --monitoring-card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3);
+    --monitoring-card-shadow-hover: 0 4px 6px -1px rgb(0 0 0 / 0.3);
+  }
+}

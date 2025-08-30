@@ -1,0 +1,443 @@
+/* ==========================================================================
+   MONITORING ANIMATIONS & TRANSITIONS
+   Animations et transitions fluides pour l'interface de monitoring
+   ========================================================================== */
+
+/* Variables d'animation */
+:root {
+  --animation-duration-fast: 0.15s;
+  --animation-duration-normal: 0.3s;
+  --animation-duration-slow: 0.5s;
+  --animation-timing: cubic-bezier(0.4, 0, 0.2, 1);
+  --animation-timing-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --animation-timing-elastic: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* ==========================================================================
+   ANIMATIONS DE BASE
+   ========================================================================== */
+
+/* Fade In */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Slide In From Right */
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Slide In From Left */
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Scale In */
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Bounce In */
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Pulse */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Glow */
+@keyframes glow {
+  0%, 100% {
+    box-shadow: 0 0 5px rgba(59, 130, 246, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.8), 0 0 30px rgba(59, 130, 246, 0.6);
+  }
+}
+
+/* Shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: calc(200px + 100%) 0;
+  }
+}
+
+/* Progress Bar Fill */
+@keyframes progressFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: var(--progress-width, 0%);
+  }
+}
+
+/* Number Counter */
+@keyframes numberCounter {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   CLASSES D'ANIMATION
+   ========================================================================== */
+
+/* Animations d'entrée */
+.animate-fade-in {
+  animation: fadeIn var(--animation-duration-normal) var(--animation-timing) forwards;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight var(--animation-duration-normal) var(--animation-timing) forwards;
+}
+
+.animate-slide-in-left {
+  animation: slideInLeft var(--animation-duration-normal) var(--animation-timing) forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn var(--animation-duration-normal) var(--animation-timing) forwards;
+}
+
+.animate-bounce-in {
+  animation: bounceIn var(--animation-duration-slow) var(--animation-timing-bounce) forwards;
+}
+
+/* Animations continues */
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-glow {
+  animation: glow 2s ease-in-out infinite alternate;
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  background-size: 200px 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* ==========================================================================
+   TRANSITIONS POUR LES COMPOSANTS
+   ========================================================================== */
+
+/* Cartes de monitoring */
+.monitoring-card {
+  transition: all var(--animation-duration-normal) var(--animation-timing);
+}
+
+.monitoring-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+/* Boutons */
+.monitoring-button {
+  transition: all var(--animation-duration-fast) var(--animation-timing);
+  position: relative;
+  overflow: hidden;
+}
+
+.monitoring-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.monitoring-button:active {
+  transform: translateY(0);
+  transition-duration: var(--animation-duration-fast);
+}
+
+/* Effet de ripple pour les boutons */
+.monitoring-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.monitoring-button:active::before {
+  width: 300px;
+  height: 300px;
+}
+
+/* Badges et indicateurs */
+.monitoring-badge {
+  transition: all var(--animation-duration-fast) var(--animation-timing);
+}
+
+.monitoring-badge:hover {
+  transform: scale(1.05);
+}
+
+/* Barres de progression */
+.monitoring-progress {
+  overflow: hidden;
+  position: relative;
+}
+
+.monitoring-progress-bar {
+  transition: width var(--animation-duration-slow) var(--animation-timing);
+  position: relative;
+}
+
+.monitoring-progress-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.3),
+    transparent
+  );
+  animation: shimmer 2s infinite;
+}
+
+/* Métriques numériques */
+.monitoring-metric-value {
+  transition: all var(--animation-duration-normal) var(--animation-timing);
+}
+
+.monitoring-metric-value.updating {
+  animation: numberCounter var(--animation-duration-normal) var(--animation-timing);
+}
+
+/* Graphiques */
+.monitoring-chart {
+  transition: opacity var(--animation-duration-normal) var(--animation-timing);
+}
+
+.monitoring-chart.loading {
+  opacity: 0.6;
+}
+
+/* ==========================================================================
+   ANIMATIONS DE CHARGEMENT
+   ========================================================================== */
+
+/* Skeleton Loading */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    #f0f0f0 25%,
+    #e0e0e0 50%,
+    #f0f0f0 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+.skeleton-text {
+  height: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.skeleton-text:last-child {
+  margin-bottom: 0;
+  width: 60%;
+}
+
+.skeleton-circle {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+
+.skeleton-card {
+  height: 200px;
+  border-radius: 8px;
+}
+
+/* Spinner de chargement */
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #f3f3f3;
+  border-top: 2px solid #3498db;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+   ANIMATIONS D'ÉTAT
+   ========================================================================== */
+
+/* États de succès */
+.success-animation {
+  animation: bounceIn var(--animation-duration-slow) var(--animation-timing-bounce);
+}
+
+.success-glow {
+  animation: glow 1s ease-in-out;
+  --glow-color: var(--monitoring-success);
+}
+
+/* États d'erreur */
+.error-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+  20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+/* États d'avertissement */
+.warning-pulse {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   ANIMATIONS RESPONSIVES
+   ========================================================================== */
+
+/* Réduire les animations sur les appareils avec préférence pour moins de mouvement */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  
+  .animate-pulse,
+  .animate-glow,
+  .animate-shimmer {
+    animation: none !important;
+  }
+}
+
+/* Animations plus rapides sur mobile */
+@media (max-width: 768px) {
+  :root {
+    --animation-duration-fast: 0.1s;
+    --animation-duration-normal: 0.2s;
+    --animation-duration-slow: 0.3s;
+  }
+}
+
+/* ==========================================================================
+   UTILITAIRES D'ANIMATION
+   ========================================================================== */
+
+/* Délais d'animation */
+.animate-delay-100 { animation-delay: 0.1s; }
+.animate-delay-200 { animation-delay: 0.2s; }
+.animate-delay-300 { animation-delay: 0.3s; }
+.animate-delay-500 { animation-delay: 0.5s; }
+
+/* Durées d'animation */
+.animate-fast { animation-duration: var(--animation-duration-fast) !important; }
+.animate-normal { animation-duration: var(--animation-duration-normal) !important; }
+.animate-slow { animation-duration: var(--animation-duration-slow) !important; }
+
+/* États d'animation */
+.animate-paused { animation-play-state: paused; }
+.animate-running { animation-play-state: running; }
+
+/* Visibilité avec animation */
+.fade-enter {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.fade-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity var(--animation-duration-normal) var(--animation-timing),
+              transform var(--animation-duration-normal) var(--animation-timing);
+}
+
+.fade-exit {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.fade-exit-active {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity var(--animation-duration-normal) var(--animation-timing),
+              transform var(--animation-duration-normal) var(--animation-timing);
+}

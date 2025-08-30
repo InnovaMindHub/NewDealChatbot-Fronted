@@ -891,3 +891,156 @@ Download
     "embedding_model": "sentence-transformers/clip-ViT-B-32-multilingual-v1"
   }
 }
+
+
+==========================================================
+
+
+
+curl -X 'GET' \
+  'http://localhost:8000/dashboard/api/metrics' \
+  -H 'accept: application/json'
+Request URL
+http://localhost:8000/dashboard/api/metrics
+Server response
+Code	Details
+200	
+Response body
+Download
+{
+  "timestamp": "2025-08-30T16:32:00.506598",
+  "system": {
+    "cpu_percent": 28,
+    "memory_percent": 45.3,
+    "memory_used_gb": 14.45,
+    "memory_total_gb": 31.88,
+    "disk_percent": 53.9,
+    "disk_used_gb": 53.94,
+    "disk_total_gb": 100
+  },
+  "metrics_collector": {
+    "timestamp": "2025-08-30T16:32:00.506598",
+    "counters": {
+      "api_requests_total": 1
+    },
+    "gauges": {
+      "cpu_percent": 33.9,
+      "memory_percent": 44.9,
+      "disk_usage_percent": 53.9
+    },
+    "histograms": {},
+    "timers": {},
+    "api_metrics": {
+      "total_requests": 0,
+      "successful_requests": 0,
+      "failed_requests": 0,
+      "avg_response_time": 0,
+      "requests_per_minute": 0,
+      "active_connections": 0,
+      "timestamp": "2025-08-30T16:31:41.002668"
+    },
+    "rag_metrics": {
+      "total_queries": 0,
+      "predefined_qa_hits": 0,
+      "rag_queries": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "avg_embedding_time": 0,
+      "avg_llm_time": 0,
+      "avg_total_time": 0,
+      "timestamp": "2025-08-30T16:31:41.002668"
+    },
+    "system_performance": {
+      "cpu_percent": 33.9,
+      "memory_percent": 44.9,
+      "memory_used_mb": 14667.4609375,
+      "memory_available_mb": 17979.63671875,
+      "disk_usage_percent": 53.9,
+      "network_bytes_sent": 393416799,
+      "network_bytes_recv": 415368410,
+      "timestamp": "2025-08-30T16:31:42.046174"
+    }
+  },
+  "status": "healthy"
+}
+
+
+===============================================================
+
+curl -X 'GET' \
+  'http://localhost:8000/dashboard/api/alerts' \
+  -H 'accept: application/json'
+Request URL
+http://localhost:8000/dashboard/api/alerts
+Server response
+Code	Details
+200	
+Response body
+
+{
+  "timestamp": "2025-08-30T16:09:30.409565",
+  "total_alerts": 2,
+  "alerts": [
+    {
+      "level": "warning",
+      "component": "system",
+      "message": "CPU usage: 85.3%",
+      "timestamp": "2025-08-30T16:09:30.409565"
+    },
+    {
+      "level": "critical",
+      "component": "system",
+      "message": "Memory usage: 96.7%",
+      "timestamp": "2025-08-30T16:09:30.409565"
+    }
+  ]
+}
+
+====================================
+
+curl -X 'GET' \
+  'http://localhost:8000/dashboard/api/health-summary' \
+  -H 'accept: application/json'
+Request URL
+http://localhost:8000/dashboard/api/health-summary
+Server response
+Code	Details
+200	
+Response body
+Download
+{
+  "timestamp": "2025-08-30T16:34:13.789486",
+  "overall_status": "unhealthy",
+  "components": {
+    "system_resources": {
+      "status": "healthy",
+      "message": "System resources OK",
+      "response_time_ms": 1008.3005428314209
+    },
+    "redis": {
+      "status": "unhealthy",
+      "message": "Redis connection failed: Error 10061 connecting to localhost:6379. Aucune connexion n’a pu être établie car l’ordinateur cible l’a expressément refusée.",
+      "response_time_ms": 4101.290702819824
+    },
+    "ai_models": {
+      "status": "unhealthy",
+      "message": "No AI models loaded",
+      "response_time_ms": 6.632328033447266
+    },
+    "database": {
+      "status": "degraded",
+      "message": "Data directory not found",
+      "response_time_ms": 3.838062286376953
+    },
+    "api_endpoints": {
+      "status": "healthy",
+      "message": "API endpoints responding",
+      "response_time_ms": 6025.548934936523
+    }
+  },
+  "system_info": {
+    "uptime": 152.78074312210083,
+    "version": "1.0.0",
+    "timestamp": "2025-08-30T16:34:13.789188"
+  }
+}

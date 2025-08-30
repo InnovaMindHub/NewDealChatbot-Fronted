@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { Badge } from '../components/ui/badge';
 import { Progress } from '../components/ui/progress';
 import { Alert, AlertDescription } from '../components/ui/alert';
+import ModernSidebar from '../components/ui/modern-sidebar';
 import { 
   Upload, 
   FileText, 
@@ -43,8 +44,14 @@ import {
   MultimodalDocumentsResponse,
   AdvancedQuestionResponse,
   StreamChunk,
-  Provider
+  Provider,
+  DashboardMetrics,
+  DashboardAlertsResponse,
+  DashboardHealthSummary
 } from '../types/api';
+import { MonitoringDashboard } from '../components/monitoring';
+import '../styles/monitoring-theme.css';
+import '../styles/monitoring-animations.css';
 
 // Utilisation des types importés de l'API
 type Document = MultimodalDocument;
@@ -73,6 +80,13 @@ const RAGManagementPage: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  
+  // Dashboard monitoring states
+  const [dashboardMetrics, setDashboardMetrics] = useState<DashboardMetrics | null>(null);
+  const [dashboardAlerts, setDashboardAlerts] = useState<DashboardAlertsResponse | null>(null);
+  const [dashboardHealth, setDashboardHealth] = useState<DashboardHealthSummary | null>(null);
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   const API_BASE_URL = 'http://localhost:8000';
 
@@ -80,7 +94,35 @@ const RAGManagementPage: React.FC = () => {
   useEffect(() => {
     loadCapabilities();
     loadDocuments();
+    loadDashboardData();
   }, []);
+
+  // Charger les données du dashboard
+  const loadDashboardData = async () => {
+    setIsLoadingDashboard(true);
+    setDashboardError(null);
+    
+    try {
+      const [metricsData, alertsData, healthData] = await Promise.all([
+        ragApiService.getDashboardMetrics(),
+        ragApiService.getDashboardAlerts(),
+        ragApiService.getDashboardHealthSummary()
+      ]);
+      
+      setDashboardMetrics(metricsData);
+      setDashboardAlerts(alertsData);
+      setDashboardHealth(healthData);
+      
+    } catch (error) {
+      console.error('Erreur lors du chargement des données du dashboard:', error);
+      setDashboardError('Erreur de connexion au serveur de monitoring. Vérifiez que votre API backend est démarrée et accessible.');
+      setDashboardMetrics(null);
+      setDashboardAlerts(null);
+      setDashboardHealth(null);
+    } finally {
+      setIsLoadingDashboard(false);
+    }
+  };
 
   const loadCapabilities = async () => {
     try {
@@ -255,130 +297,65 @@ const RAGManagementPage: React.FC = () => {
     }
   };
 
-  const sidebarItems = [
-    { id: 'upload', label: 'Upload', icon: Upload, color: 'text-css-orange' },
-    { id: 'questions', label: 'Questions', icon: MessageSquare, color: 'text-css-blue' },
-    { id: 'documents', label: 'Documents', icon: Database, color: 'text-css-red' },
-    { id: 'search', label: 'Recherche', icon: Search, color: 'text-css-orange' },
-    { id: 'image', label: 'Images', icon: Image, color: 'text-css-blue' },
-    { id: 'metrics', label: 'Métriques', icon: BarChart3, color: 'text-css-red' },
-  ];
+  // Removed sidebarItems - now handled by ModernSidebar component
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex">
-      {/* Sidebar */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform transition-transform duration-300 ease-in-out ${
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-      } lg:translate-x-0 lg:static lg:inset-0`}>
-        <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 bg-gradient-to-br from-css-orange to-css-red rounded-lg flex items-center justify-center">
-              <Brain className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-bold text-gray-900">RAG AI</span>
-          </div>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        
-        <nav className="mt-8 px-4">
-          <div className="space-y-2">
-            {sidebarItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = selectedTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setSelectedTab(item.id);
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center px-4 py-3 text-left rounded-lg transition-all duration-200 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-css-blue/10 to-css-orange/10 border-l-4 border-css-blue text-css-blue shadow-sm'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                  }`}
-                >
-                  <Icon className={`h-5 w-5 mr-3 ${isActive ? 'text-css-blue' : item.color}`} />
-                  <span className="font-medium">{item.label}</span>
-                  {isActive && (
-                    <div className="ml-auto w-2 h-2 bg-css-blue rounded-full"></div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          
-          <div className="mt-8 pt-8 border-t border-gray-200">
-            <div className="px-4 py-3">
-              <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">
-                Système
-              </h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">Status</span>
-                  <div className="flex items-center space-x-1">
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    <span className="text-xs text-green-600 font-medium">En ligne</span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">Documents</span>
-                  <span className="text-sm font-medium text-gray-900">{documents.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">Multimodal</span>
-                  <span className={`text-xs font-medium ${
-                    capabilities?.multimodal_enabled ? 'text-green-600' : 'text-red-600'
-                  }`}>
-                    {capabilities?.multimodal_enabled ? 'Activé' : 'Désactivé'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </nav>
-      </div>
-
-      {/* Overlay pour mobile */}
-      {sidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        ></div>
-      )}
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50 flex">
+      {/* Modern Sidebar */}
+      <ModernSidebar
+        isOpen={sidebarOpen}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
+        selectedTab={selectedTab}
+        onTabChange={setSelectedTab}
+        documents={documents}
+        capabilities={capabilities}
+      />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Header */}
-        <header className="bg-white shadow-sm border-b border-gray-200">
+      <div className="flex-1 flex flex-col overflow-hidden lg:ml-80">
+        {/* Modern Header */}
+        <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl shadow-lg border-b border-gray-200/50">
           <div className="flex items-center justify-between h-16 px-6">
             <div className="flex items-center space-x-4">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                className="lg:hidden p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 transition-all duration-200"
               >
                 <Menu className="h-5 w-5" />
               </button>
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">Gestion RAG Multimodal</h1>
-                <p className="text-sm text-gray-600">Interface de gestion pour le système RAG avec support multimodal</p>
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                  Gestion RAG Multimodal
+                </h1>
+                <p className="text-sm text-gray-600 font-medium">Interface intelligente pour le système RAG avec support multimodal</p>
               </div>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-3">
               <Button
                 onClick={loadCapabilities}
                 variant="outline"
                 size="sm"
-                className="border-css-blue text-css-blue hover:bg-css-blue hover:text-white"
+                className="border-blue-200 text-blue-600 hover:bg-gradient-to-r hover:from-blue-500 hover:to-purple-500 hover:text-white hover:border-transparent transition-all duration-300 shadow-sm hover:shadow-lg"
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Actualiser
               </Button>
+              {selectedTab === 'monitoring' && (
+                <Button
+                  onClick={loadDashboardData}
+                  variant="outline"
+                  size="sm"
+                  className="border-orange-200 text-orange-600 hover:bg-gradient-to-r hover:from-orange-500 hover:to-red-500 hover:text-white hover:border-transparent transition-all duration-300 shadow-sm hover:shadow-lg"
+                  disabled={isLoadingDashboard}
+                >
+                  {isLoadingDashboard ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Activity className="h-4 w-4 mr-2" />
+                  )}
+                  Monitoring
+                </Button>
+              )}
             </div>
           </div>
         </header>
@@ -387,65 +364,75 @@ const RAGManagementPage: React.FC = () => {
         <main className="flex-1 overflow-auto p-6">
           <div className="max-w-7xl mx-auto">
 
-            {/* Status Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-              <Card className="border-l-4 border-l-css-orange">
+            {/* Modern Status Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <Card className="group hover:shadow-xl transition-all duration-300 border-0 bg-gradient-to-br from-orange-50 to-red-50 hover:from-orange-100 hover:to-red-100">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Documents</p>
-                      <p className="text-2xl font-bold text-gray-900">{documents.length}</p>
+                      <p className="text-sm font-semibold text-gray-600 mb-1">Documents</p>
+                      <p className="text-3xl font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent">
+                        {documents.length}
+                      </p>
                     </div>
-                    <div className="p-3 bg-css-orange/10 rounded-lg">
-                      <Database className="h-8 w-8 text-css-orange" />
+                    <div className="p-4 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300">
+                      <Database className="h-8 w-8 text-white" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="border-l-4 border-l-css-blue">
+              <Card className="group hover:shadow-xl transition-all duration-300 border-0 bg-gradient-to-br from-blue-50 to-cyan-50 hover:from-blue-100 hover:to-cyan-100">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Chunks Total</p>
-                      <p className="text-2xl font-bold text-gray-900">
+                      <p className="text-sm font-semibold text-gray-600 mb-1">Chunks Total</p>
+                      <p className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">
                         {documents.reduce((sum, doc) => sum + doc.total_chunks, 0)}
                       </p>
                     </div>
-                    <div className="p-3 bg-css-blue/10 rounded-lg">
-                      <FileText className="h-8 w-8 text-css-blue" />
+                    <div className="p-4 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300">
+                      <FileText className="h-8 w-8 text-white" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="border-l-4 border-l-css-red">
+              <Card className="group hover:shadow-xl transition-all duration-300 border-0 bg-gradient-to-br from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Multimodal</p>
-                      <p className="text-2xl font-bold text-gray-900">
+                      <p className="text-sm font-semibold text-gray-600 mb-1">Multimodal</p>
+                      <p className={`text-2xl font-bold ${
+                        capabilities?.multimodal_enabled 
+                          ? 'bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent' 
+                          : 'bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-transparent'
+                      }`}>
                         {capabilities?.multimodal_enabled ? 'Activé' : 'Désactivé'}
                       </p>
                     </div>
-                    <div className="p-3 bg-css-red/10 rounded-lg">
-                      <Image className="h-8 w-8 text-css-red" />
+                    <div className={`p-4 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300 ${
+                      capabilities?.multimodal_enabled 
+                        ? 'bg-gradient-to-br from-green-500 to-emerald-500' 
+                        : 'bg-gradient-to-br from-red-500 to-pink-500'
+                    }`}>
+                      <Image className="h-8 w-8 text-white" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="border-l-4 border-l-css-orange">
+              <Card className="group hover:shadow-xl transition-all duration-300 border-0 bg-gradient-to-br from-indigo-50 to-purple-50 hover:from-indigo-100 hover:to-purple-100">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Modèles</p>
-                      <p className="text-2xl font-bold text-gray-900">
-                        {capabilities ? Object.keys(capabilities.models_status).length : 0}
+                      <p className="text-sm font-semibold text-gray-600 mb-1">Modèles IA</p>
+                      <p className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                        {capabilities ? Object.keys(capabilities.models_status || {}).length : 0}
                       </p>
                     </div>
-                    <div className="p-3 bg-css-orange/10 rounded-lg">
-                      <Settings className="h-8 w-8 text-css-orange" />
+                    <div className="p-4 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300">
+                      <Brain className="h-8 w-8 text-white" />
                     </div>
                   </div>
                 </CardContent>
@@ -1084,6 +1071,18 @@ const RAGManagementPage: React.FC = () => {
                 </CardContent>
               </Card>
             </div>
+              )}
+
+              {/* Monitoring Tab */}
+              {selectedTab === 'monitoring' && (
+                <MonitoringDashboard
+                  dashboardMetrics={dashboardMetrics}
+                  dashboardAlerts={dashboardAlerts}
+                  dashboardHealth={dashboardHealth}
+                  isLoading={isLoadingDashboard}
+                  dashboardError={dashboardError}
+                  onRefresh={loadDashboardData}
+                />
               )}
 
             </div>
