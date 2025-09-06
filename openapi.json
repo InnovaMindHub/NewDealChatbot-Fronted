@@ -634,6 +634,45 @@
         }
       }
     },
+    "/record-satisfaction": {
+      "post": {
+        "summary": "Enregistrer la satisfaction utilisateur",
+        "description": "Enregistre la satisfaction de l'utilisateur pour une réponse donnée",
+        "operationId": "record_user_satisfaction_record_satisfaction_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SatisfactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SatisfactionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/dashboard/api/metrics": {
       "get": {
         "tags": [
@@ -1106,6 +1145,69 @@
           "question"
         ],
         "title": "QuestionRequest"
+      },
+      "SatisfactionRequest": {
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "title": "Response Id",
+            "description": "ID de la réponse à évaluer"
+          },
+          "is_satisfied": {
+            "type": "boolean",
+            "title": "Is Satisfied",
+            "description": "Satisfaction de l'utilisateur (True/False)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "response_id",
+          "is_satisfied"
+        ],
+        "title": "SatisfactionRequest"
+      },
+      "SatisfactionResponse": {
+        "properties": {
+          "satisfaction_id": {
+            "type": "string",
+            "title": "Satisfaction Id"
+          },
+          "response_id": {
+            "type": "string",
+            "title": "Response Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "is_satisfied": {
+            "type": "boolean",
+            "title": "Is Satisfied"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "satisfaction_id",
+          "response_id",
+          "question",
+          "response",
+          "is_satisfied",
+          "timestamp",
+          "status"
+        ],
+        "title": "SatisfactionResponse"
       },
       "ValidationError": {
         "properties": {

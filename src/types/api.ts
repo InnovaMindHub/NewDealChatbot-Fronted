@@ -222,6 +222,55 @@ export interface DashboardAlertsResponse {
   status: string;
 }
 
+export interface SatisfactionRequest {
+  response_id: string;
+  is_satisfied: boolean;
+}
+
+export interface SatisfactionResponse {
+  satisfaction_id: string;
+  response_id: string;
+  question: string;
+  response: string;
+  is_satisfied: boolean;
+  timestamp: string;
+  status: string;
+}
+
+// Types pour la gestion des chats multiples
+export interface ChatMessage {
+  id: string;
+  content: string;
+  sender: 'user' | 'ai';
+  role?: 'user' | 'assistant' | 'system';
+  timestamp: Date;
+  isStreaming?: boolean;
+  reactions?: { type: 'like' | 'dislike'; timestamp: Date }[];
+  response_id?: string;
+  satisfaction?: boolean | null;
+}
+
+export interface Chat {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  createdAt: Date;
+  updatedAt: Date;
+  config?: {
+    endpoint?: string;
+    provider?: Provider;
+    temperature?: number;
+    maxTokens?: number;
+    topK?: number;
+  };
+}
+
+export interface ChatStorage {
+  chats: Chat[];
+  activeChat: string | null;
+  lastUpdated: string;
+}
+
 export interface DashboardHealthSummary {
   overall_status: string;
   components: {

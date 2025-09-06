@@ -4,78 +4,124 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card } from '@/components/ui/card';
-import { Send, ArrowLeft, Bot, User, Sparkles, MessageSquare, Plus, Menu, X, Mic, MicOff, Settings } from 'lucide-react';
+import { Send, ArrowLeft, Bot, User, Sparkles, MessageSquare, Plus, Menu, X, Mic, MicOff, Settings, Copy, ThumbsUp, ThumbsDown, MoreVertical, Zap, Brain, Lightbulb, Trash2, Edit3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import cssIpresIcon from '@/assets/css-ipres-icon.svg';
 import { RAGApiService } from '../services/ragApi';
 import { getChatConfig, ChatConfig, CHAT_PRESETS } from '../config/chatConfig';
-import { Provider } from '../types/api';
+import { Provider, SatisfactionRequest, Chat, ChatMessage } from '../types/api';
+import ragApiService from '../services/ragApi';
+import chatStorageService from '../services/chatStorage';
 
-interface Message {
-  id: string;
-  content: string;
-  sender: 'user' | 'ai';
-  timestamp: Date;
-}
+// Utilisation des types du service de chat
+type Message = ChatMessage;
 
 const ChatPage = () => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      content: 'Bonjour ! Je suis l\'assistant IA de CSS-IPRES. Comment puis-je vous aider aujourd\'hui ?',
-      sender: 'ai',
-      timestamp: new Date()
-    }
-  ]);
+  // États pour la gestion des chats multiples
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [activeChat, setActiveChat] = useState<Chat | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [chatConfig, setChatConfig] = useState<ChatConfig>(getChatConfig('default'));
   const [ragApiService] = useState(() => new RAGApiService());
+  const [isVoiceRecording, setIsVoiceRecording] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(true);
+  const [editingChatId, setEditingChatId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const navigate = useNavigate();
 
-  const conversationHistory = [
-    { id: 1, title: 'Questions sur les pensions', preview: 'Comment calculer ma pension...', date: 'Aujourd\'hui' },
-    { id: 2, title: 'Droits des employés', preview: 'Quels sont mes droits en tant...', date: 'Hier' },
-    { id: 3, title: 'Cotisations employeur', preview: 'Comment déclarer les cotisations...', date: 'Il y a 2 jours' },
+  // Fermer le dropdown quand on clique ailleurs
+  useEffect(() => {
+    const handleClickOutside = () => {
+        setDropdownOpen(null);
+      };
+    
+    if (dropdownOpen) {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [dropdownOpen]);
+
+  // Chargement initial des chats depuis localStorage
+  useEffect(() => {
+    let loadedChats = chatStorageService.getChats();
+    
+    // Créer des chats de test si aucun chat n'existe
+    if (loadedChats.length === 0) {
+      const testChat1 = chatStorageService.createChat('Comment calculer ma pension ?');
+      chatStorageService.addMessage(testChat1.id, {
+        sender: 'user',
+        role: 'user',
+        content: 'Comment calculer ma pension de retraite ?'
+      });
+      chatStorageService.addMessage(testChat1.id, {
+        sender: 'ai',
+        role: 'assistant',
+        content: 'Pour calculer votre pension de retraite, vous devez prendre en compte plusieurs éléments...'
+      });
+      
+      const testChat2 = chatStorageService.createChat('Documents nécessaires');
+      chatStorageService.addMessage(testChat2.id, {
+        sender: 'user',
+        role: 'user',
+        content: 'Quels documents dois-je fournir pour ma demande de retraite ?'
+      });
+      
+      const testChat3 = chatStorageService.createChat('Âge de départ');
+      
+      loadedChats = chatStorageService.getChats();
+    }
+    
+    setChats(loadedChats);
+    
+    const activeChatId = chatStorageService.getActiveChat();
+    if (activeChatId && loadedChats.length > 0) {
+      const activeChat = loadedChats.find(chat => chat.id === activeChatId);
+      if (activeChat) {
+        setActiveChat(activeChat);
+        setMessages(activeChat.messages);
+        setShowSuggestions(activeChat.messages.length === 0);
+      }
+    } else if (loadedChats.length > 0) {
+      // Sélectionner le premier chat si aucun chat actif
+      const firstChat = loadedChats[0];
+      setActiveChat(firstChat);
+      setMessages(firstChat.messages);
+      setShowSuggestions(firstChat.messages.length === 0);
+      chatStorageService.setActiveChat(firstChat.id);
+    }
+  }, []);
+
+  const quickSuggestions = [
+    { icon: '💰', text: 'Comment calculer ma pension ?', category: 'Pension' },
+    { icon: '📋', text: 'Quels documents pour ma retraite ?', category: 'Documents' },
+    { icon: '⏰', text: 'Âge de départ à la retraite', category: 'Âge' },
+    { icon: '🏢', text: 'Cotisations employeur', category: 'Cotisations' },
   ];
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Fonction pour ajuster automatiquement la hauteur du textarea
   const adjustTextareaHeight = () => {
     const textarea = textareaRef.current;
     if (textarea) {
-      const currentHeight = textarea.offsetHeight;
       textarea.style.height = 'auto';
       const scrollHeight = textarea.scrollHeight;
-      const maxHeight = 120; // Maximum 5 lignes environ
-      const minHeight = 32; // Hauteur minimale
-      
+      const maxHeight = 120;
+      const minHeight = 44;
       const newHeight = Math.min(Math.max(scrollHeight, minHeight), maxHeight);
-      
-      // Animation fluide si la hauteur change
-      if (currentHeight !== newHeight) {
-        textarea.style.transition = 'height 0.2s ease-out';
-        textarea.style.height = `${newHeight}px`;
-        
-        // Ajouter une classe d'animation temporaire
-        textarea.classList.add('textarea-expanding');
-        setTimeout(() => {
-          textarea.classList.remove('textarea-expanding');
-        }, 200);
-      } else {
-        textarea.style.height = `${newHeight}px`;
-      }
+      textarea.style.height = `${newHeight}px`;
     }
   };
 
-  // Effect pour ajuster la hauteur quand le contenu change
   useEffect(() => {
     adjustTextareaHeight();
   }, [inputValue]);
@@ -84,8 +130,71 @@ const ChatPage = () => {
     scrollToBottom();
   }, [messages]);
 
-  // Generate AI response using RAG API
-  const generateAIResponse = async (userMessage: string): Promise<string> => {
+  useEffect(() => {
+    if (messages.length > 1) {
+      setShowSuggestions(false);
+    }
+  }, [messages]);
+
+  // Fonctions de gestion des chats
+  const createNewChat = () => {
+    const newChat = chatStorageService.createChat();
+    setChats(chatStorageService.getChats());
+    selectChat(newChat.id);
+  };
+
+  const selectChat = (chatId: string) => {
+    const chat = chatStorageService.getChat(chatId);
+    if (chat) {
+      setActiveChat(chat);
+      setMessages(chat.messages);
+      setShowSuggestions(chat.messages.length === 0);
+      chatStorageService.setActiveChat(chatId);
+    }
+  };
+
+  const deleteChat = (chatId: string) => {
+    if (chats.length <= 1) {
+      // Ne pas supprimer le dernier chat, créer un nouveau à la place
+      const newChat = chatStorageService.createChat();
+      chatStorageService.deleteChat(chatId);
+      setChats(chatStorageService.getChats());
+      selectChat(newChat.id);
+    } else {
+      chatStorageService.deleteChat(chatId);
+      const updatedChats = chatStorageService.getChats();
+      setChats(updatedChats);
+      
+      // Si le chat supprimé était actif, sélectionner un autre
+      if (activeChat?.id === chatId && updatedChats.length > 0) {
+        selectChat(updatedChats[0].id);
+      }
+    }
+  };
+
+  const startEditingTitle = (chatId: string, currentTitle: string) => {
+    setEditingChatId(chatId);
+    setEditingTitle(currentTitle);
+  };
+
+  const saveEditedTitle = () => {
+    if (editingChatId && editingTitle.trim()) {
+      chatStorageService.updateChat(editingChatId, { title: editingTitle.trim() });
+      setChats(chatStorageService.getChats());
+      if (activeChat?.id === editingChatId) {
+        setActiveChat({ ...activeChat, title: editingTitle.trim() });
+      }
+    }
+    setEditingChatId(null);
+    setEditingTitle('');
+  };
+
+  const cancelEditingTitle = () => {
+    setEditingChatId(null);
+    setEditingTitle('');
+  };
+
+  const generateAIResponse = async (userMessage: string): Promise<{ answer: string; response_id: string }> => {
     try {
       let response;
       
@@ -100,7 +209,10 @@ const ChatPage = () => {
              chatConfig.temperature,
              chatConfig.maxTokens
            );
-           return response.answer || 'Désolé, je n\'ai pas pu générer une réponse.';
+           return { 
+             answer: response.answer || 'Désolé, je n\'ai pas pu générer une réponse.',
+             response_id: response.id || Date.now().toString()
+           };
           
         case 'ask-question-ultra':
             response = await ragApiService.askQuestionUltra({
@@ -110,11 +222,12 @@ const ChatPage = () => {
               temperature: chatConfig.temperature,
               max_tokens: chatConfig.maxTokens
             });
-            return response.answer || 'Désolé, je n\'ai pas pu générer une réponse.';
+            return { 
+              answer: response.answer || 'Désolé, je n\'ai pas pu générer une réponse.',
+              response_id: response.id || Date.now().toString()
+            };
             
           case 'ask-question-stream-ultra':
-            // Pour le streaming, on utilise la version non-streaming pour l'instant
-            // TODO: Implémenter le streaming dans une future version
             response = await ragApiService.askQuestionUltra({
               question: userMessage,
               ...(chatConfig.provider && { provider: chatConfig.provider as Provider }),
@@ -122,142 +235,299 @@ const ChatPage = () => {
               temperature: chatConfig.temperature,
               max_tokens: chatConfig.maxTokens
             });
-            return response.answer || 'Désolé, je n\'ai pas pu générer une réponse.';
+            return { 
+              answer: response.answer || 'Désolé, je n\'ai pas pu générer une réponse.',
+              response_id: response.id || Date.now().toString()
+            };
           
         default:
           throw new Error(`Endpoint non supporté: ${chatConfig.endpoint}`);
       }
     } catch (error) {
       console.error('Erreur lors de la génération de la réponse IA:', error);
-      return 'Désolé, une erreur s\'est produite lors de la génération de la réponse. Veuillez réessayer.';
+      return {
+        answer: '⚠️ Désolé, une erreur s\'est produite lors de la génération de la réponse. Veuillez réessayer.',
+        response_id: `error_${Date.now()}`
+      };
     }
   };
 
-  const handleSendMessage = async () => {
-    const trimmedInput = inputValue.trim();
-    if (!trimmedInput) return;
+  const handleSendMessage = async (messageText?: string) => {
+    const textToSend = messageText || inputValue.trim();
+    if (!textToSend) return;
 
-    // Clean and validate input
-    const cleanedInput = trimmedInput.replace(/[^\w\s\u00C0-\u017F\u0100-\u024F\u1E00-\u1EFF.,!?;:()\-'"]/g, '').substring(0, 500);
+    const cleanedInput = textToSend.replace(/[^\w\s\u00C0-\u017F\u0100-\u024F\u1E00-\u1EFF.,!?;:()\-'"]/g, '').substring(0, 500);
     if (!cleanedInput) return;
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      content: cleanedInput,
-      sender: 'user',
-      timestamp: new Date()
-    };
+    // S'assurer qu'il y a un chat actif
+    let currentChat = activeChat;
+    if (!currentChat) {
+      currentChat = chatStorageService.createChat();
+      setChats(chatStorageService.getChats());
+      setActiveChat(currentChat);
+      chatStorageService.setActiveChat(currentChat.id);
+    }
 
-    setMessages(prev => [...prev, userMessage]);
+    // Ajouter le message utilisateur
+    const userMessage = chatStorageService.addMessage(currentChat.id, {
+      content: cleanedInput,
+      sender: 'user'
+    });
+
+    // Mettre à jour l'état local
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
     setInputValue('');
     setIsTyping(true);
+    setShowSuggestions(false);
 
-    // Generate AI response
     try {
-      const aiContent = await generateAIResponse(cleanedInput);
-      const aiResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        content: aiContent,
-        sender: 'ai',
-        timestamp: new Date()
-      };
+      const aiResponse = await generateAIResponse(cleanedInput);
       
-      setMessages(prev => [...prev, aiResponse]);
-      setIsTyping(false);
+      // Ajouter la réponse IA
+      const aiMessage = chatStorageService.addMessage(currentChat.id, {
+        content: aiResponse.answer,
+        sender: 'ai',
+        response_id: aiResponse.response_id,
+        satisfaction: null
+      });
+
+      // Mettre à jour l'état local
+      setMessages(prev => [...prev, aiMessage]);
+      
+      // Mettre à jour la liste des chats
+      setChats(chatStorageService.getChats());
+      
     } catch (error) {
-      console.error('Erreur lors de la génération de la réponse:', error);
-      const errorResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        content: 'Désolé, une erreur s\'est produite. Veuillez réessayer.',
-        sender: 'ai',
-        timestamp: new Date()
-      };
-      
-      setMessages(prev => [...prev, errorResponse]);
+      console.error('Erreur:', error);
+    } finally {
       setIsTyping(false);
     }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      if (e.shiftKey) {
-        // Shift + Enter : nouvelle ligne (comportement par défaut)
-        return;
-      } else {
-        // Enter seul : envoyer le message
-        e.preventDefault();
-        if (!isTyping && inputValue.trim()) {
-          handleSendMessage();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const copyMessage = (content: string) => {
+    navigator.clipboard.writeText(content);
+  };
+
+  const addReaction = (messageId: string, type: 'like' | 'dislike') => {
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId) {
+        const reactions = msg.reactions || [];
+        const existingReaction = reactions.find(r => r.type === type);
+        if (existingReaction) {
+          return { ...msg, reactions: reactions.filter(r => r.type !== type) };
+        } else {
+          return { ...msg, reactions: [...reactions.filter(r => r.type !== type), { type, timestamp: new Date() }] };
         }
       }
+      return msg;
+    }));
+  };
+
+  const recordSatisfaction = async (messageId: string, isSatisfied: boolean) => {
+    const message = messages.find(msg => msg.id === messageId);
+    if (!message || !message.response_id || !activeChat) {
+      console.error('Message, response_id ou chat actif introuvable');
+      return;
+    }
+
+    try {
+      const request: SatisfactionRequest = {
+        response_id: message.response_id,
+        is_satisfied: isSatisfied
+      };
+      
+      await ragApiService.recordSatisfaction(request);
+      
+      // Mettre à jour dans localStorage
+      chatStorageService.updateMessage(activeChat.id, messageId, {
+        satisfaction: isSatisfied
+      });
+      
+      // Mettre à jour l'état local
+      setMessages(prev => prev.map(msg => 
+        msg.id === messageId 
+          ? { ...msg, satisfaction: isSatisfied }
+          : msg
+      ));
+      
+      // Mettre à jour la liste des chats
+      setChats(chatStorageService.getChats());
+      
+      console.log('Satisfaction enregistrée avec succès');
+    } catch (error) {
+      console.error('Erreur lors de l\'enregistrement de la satisfaction:', error);
     }
   };
 
   return (
-    <div className="h-screen bg-white flex overflow-hidden">
-      {/* Sidebar - Indépendante */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-gray-900 text-white transform transition-transform duration-300 ease-in-out ${
+    <div className="flex h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+      {/* Sidebar */}
+      <div className={`fixed inset-y-0 left-0 z-50 w-85 bg-white/95 backdrop-blur-xl border-r border-gray-200/60 shadow-2xl transform transition-all duration-300 ease-out ${
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       } md:static md:translate-x-0 md:z-auto`}>
         <div className="flex flex-col h-full">
           {/* Sidebar Header */}
-          <div className="p-4 border-b border-gray-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <img src={cssIpresIcon} alt="CSS-IPRES" className="w-6 h-6" />
-                <span className="font-semibold text-gray-900">CSS-IPRES IA</span>
+          <div className="p-6 border-b border-gray-200/60 bg-gradient-to-r from-css-blue/5 to-indigo-50">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-lg">
+                  <img src={cssIpresIcon} alt="CSS-IPRES" className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="font-bold text-gray-900 text-lg">CSS-IPRES</span>
+                  <p className="text-xs text-gray-500 font-medium">Assistant IA</p>
+                </div>
               </div>
               <Button
                 onClick={() => setSidebarOpen(false)}
                 variant="ghost"
                 size="sm"
-                className="lg:hidden p-1 h-8 w-8"
+                className="md:hidden p-2 h-9 w-9 rounded-xl hover:bg-gray-100"
               >
                 <X className="w-4 h-4" />
               </Button>
             </div>
-            <Button className="w-full mt-3 bg-css-blue hover:bg-blue-600 text-white rounded-lg py-2 text-sm font-medium transition-colors">
+            <Button 
+              onClick={createNewChat}
+              className="w-full bg-gradient-to-r from-css-blue to-blue-600 hover:from-css-blue/90 hover:to-blue-500 text-white rounded-2xl py-3 text-sm font-semibold transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-[1.02]"
+            >
               <Plus className="w-4 h-4 mr-2" />
               Nouvelle conversation
             </Button>
           </div>
           
           {/* Conversation History */}
-          <ScrollArea className="flex-1 p-2">
-            <div className="space-y-1">
-              <div className="px-3 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Conversations récentes
+          <ScrollArea className="flex-1 p-4 overflow-visible">
+            <div className="space-y-2 overflow-visible">
+              <div className="px-3 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Conversations ({chats.length})
               </div>
-              {conversationHistory.map((conversation) => (
+              {chats.map((chat) => (
                 <div
-                  key={conversation.id}
-                  className="group flex items-start gap-3 p-3 rounded-lg hover:bg-white cursor-pointer transition-colors"
+                  key={chat.id}
+                  className={`group flex items-start gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 hover:shadow-md border ${
+                    activeChat?.id === chat.id 
+                      ? 'bg-gradient-to-r from-css-blue/10 to-indigo-50 border-css-blue/30 shadow-sm' 
+                      : 'hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 border-transparent hover:border-blue-100'
+                  }`}
+                  onClick={() => selectChat(chat.id)}
                 >
-                  <MessageSquare className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-900 truncate">
-                      {conversation.title}
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center flex-shrink-0">
+                    <MessageSquare className={`w-4 h-4 ${
+                      activeChat?.id === chat.id ? 'text-css-blue' : 'text-blue-600'
+                    }`} />
+                  </div>
+                  <div className="flex-1 min-w-0 overflow-hidden">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex-1 min-w-0 pr-2">
+                        {editingChatId === chat.id ? (
+                          <Input
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onBlur={saveEditedTitle}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveEditedTitle();
+                              if (e.key === 'Escape') cancelEditingTitle();
+                            }}
+                            className="h-6 text-sm font-semibold w-full"
+                            autoFocus
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        ) : (
+                          <div className={`text-sm font-semibold truncate ${
+                            activeChat?.id === chat.id ? 'text-gray-900' : 'text-gray-800'
+                          }`} title={chat.title}>
+                            {chat.title}
+                          </div>
+                        )}
+                      </div>
+                      <div className="relative ml-1 flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity overflow-visible">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0 text-gray-600 hover:bg-gray-100 rounded-md transition-all"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            // Stocker la position Y du clic dans une variable CSS
+                            document.documentElement.style.setProperty('--click-y', `${e.clientY}px`);
+                            setDropdownOpen(dropdownOpen === chat.id ? null : chat.id);
+                          }}
+                        >
+                          <MoreVertical className="w-3.5 h-3.5" />
+                        </Button>
+                        {dropdownOpen === chat.id && (
+                          <div className="fixed right-4 top-auto z-[9999] bg-white border border-gray-200 rounded-lg shadow-xl py-1 min-w-[140px]" style={{ top: 'calc(var(--click-y, 50px) + 10px)' }}>
+                            <button
+                              className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-2"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startEditingTitle(chat.id, chat.title);
+                                setDropdownOpen(null);
+                              }}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              Modifier
+                            </button>
+                            <button
+                              className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 flex items-center gap-2"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteChat(chat.id);
+                                setDropdownOpen(null);
+                              }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Supprimer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-xs text-gray-500 truncate mt-1">
-                      {conversation.preview}
+                    <div className="text-xs text-gray-500 mb-2 overflow-hidden">
+                      {/* <div className="truncate">
+                        {chat.messages.length > 0 
+                          ? chat.messages[chat.messages.length - 1].content.substring(0, 50) + '...'
+                          : 'Aucun message'
+                        }
+                      </div> */}
                     </div>
-                    <div className="text-xs text-gray-400 mt-1">
-                      {conversation.date}
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs text-gray-400">
+                        {new Date(chat.updatedAt).toLocaleDateString('fr-FR')}
+                      </div>
+                      <div className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full font-medium">
+                        {chat.messages.length} msg
+                      </div>
                     </div>
                   </div>
                 </div>
               ))}
+              {chats.length === 0 && (
+                <div className="text-center py-8 text-gray-500">
+                  <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">Aucune conversation</p>
+                  <p className="text-xs">Créez votre première conversation</p>
+                </div>
+              )}
             </div>
           </ScrollArea>
           
           {/* Sidebar Footer */}
-          <div className="p-4 border-t border-gray-200">
+          <div className="p-4 border-t border-gray-200/60 bg-gray-50/50">
             <Button
               onClick={() => navigate('/')}
               variant="ghost"
-              className="w-full justify-start text-gray-600 hover:text-gray-800 hover:bg-gray-100"
+              className="w-full justify-start text-gray-600 hover:text-gray-800 hover:bg-white rounded-xl py-3 transition-all duration-200"
             >
-              <ArrowLeft className="w-4 h-4 mr-2" />
+              <ArrowLeft className="w-4 h-4 mr-3" />
               Retour à l'accueil
             </Button>
           </div>
@@ -267,246 +537,297 @@ const ChatPage = () => {
       {/* Overlay for mobile */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
+          className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300"
           onClick={() => setSidebarOpen(false)}
         />
       )}
       
-      {/* Configuration Sidebar */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="fixed inset-0 bg-black/20" onClick={() => setSidebarOpen(false)} />
-          <div className="fixed left-0 top-0 h-full w-80 bg-white shadow-lg">
-            <div className="flex items-center justify-between p-4 border-b">
-              <h2 className="font-semibold text-gray-900">Configuration Chat</h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            <nav className="p-4 space-y-4">
-              <Button
-                variant="ghost"
-                className="w-full justify-start mb-4"
-                onClick={() => navigate('/')}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Retour à l'accueil
-              </Button>
-              
-              <div className="space-y-3">
-                <h3 className="font-medium text-gray-900">Mode de Chat</h3>
-                {Object.entries(CHAT_PRESETS).map(([key, preset]) => (
-                  <Button
-                    key={key}
-                    variant={chatConfig.endpoint === preset.endpoint ? "default" : "outline"}
-                    className="w-full justify-start text-sm"
-                    onClick={() => setChatConfig(preset)}
-                  >
-                    <Settings className="h-4 w-4 mr-2" />
-                    {key === 'default' && 'Par défaut'}
-                    {key === 'ultra' && 'Ultra Performance'}
-                    {key === 'streaming' && 'Streaming'}
-                    {key === 'multimodal' && 'Multimodal'}
-                  </Button>
-                ))}
-              </div>
-              
-              <div className="pt-4 border-t">
-                <h4 className="font-medium text-gray-700 mb-2">Configuration actuelle:</h4>
-                <div className="text-xs text-gray-600 space-y-1">
-                  <div>Endpoint: {chatConfig.endpoint}</div>
-                  <div>Types: {chatConfig.contentTypes.join(', ')}</div>
-                  <div>Images: {chatConfig.includeImages ? 'Oui' : 'Non'}</div>
-                  <div>Top-K: {chatConfig.topK}</div>
-                  <div>Temperature: {chatConfig.temperature}</div>
-                </div>
-              </div>
-            </nav>
-          </div>
-        </div>
-      )}
-      
       {/* Main Content */}
-      <div className="flex-1 flex flex-col h-screen bg-gray-50 md:ml-0">
-        {/* Header Fixe */}
-        <div className={`fixed top-0 right-0 z-40 bg-white border-b border-gray-200 px-4 py-4 flex items-center justify-between shadow-sm transition-all duration-300 ${
-          sidebarOpen ? 'left-64' : 'left-0'
-        } md:left-64`}>
-          <div className="flex items-center gap-3">
+      <div className="flex-1 flex flex-col h-screen">
+        {/* Header */}
+        <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/60 px-6 py-4 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-4">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="md:hidden p-2 hover:bg-gray-100 transition-colors"
+              className="md:hidden p-2 hover:bg-gray-100 rounded-xl transition-colors"
             >
               <Menu className="h-5 w-5" />
             </Button>
             
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-css-orange to-css-red flex items-center justify-center shadow-sm">
-                <img src={cssIpresIcon} alt="CSS-IPRES IA" className="w-4 h-4" />
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-lg">
+                <img src={cssIpresIcon} alt="CSS-IPRES IA" className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-lg font-semibold text-gray-900">CSS-IPRES Assistant</h1>
-                <p className="text-xs text-gray-500">Intelligence Artificielle</p>
+                <h1 className="text-xl font-bold text-gray-900">CSS-IPRES Assistant</h1>
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                  <p className="text-sm text-gray-500 font-medium">En ligne • IA Avancée</p>
+                </div>
               </div>
             </div>
           </div>
           
-          <Button
-            onClick={() => navigate('/')}
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2 hover:bg-gray-50 transition-all duration-200 hover:scale-105 active:scale-95"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Retour
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-xl hover:bg-gray-100 transition-colors"
+            >
+              <Settings className="w-4 h-4" />
+            </Button>
+            <Button
+              onClick={() => navigate('/')}
+              variant="outline"
+              size="sm"
+              className="flex items-center gap-2 hover:bg-gray-50 transition-all duration-200 rounded-xl border-gray-200"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Retour
+            </Button>
+          </div>
         </div>
 
-        {/* Zone de Chat Scrollable */}
-        <div className="flex-1 overflow-hidden pt-20 pb-24">
-          <ScrollArea className="h-full px-4">
-            <div className="max-w-4xl mx-auto py-6">
-            <div className="space-y-6">
-            {messages.map((message, index) => (
-              <div
-                key={message.id}
-                className={`group flex gap-4 ${message.sender === 'user' ? 'flex-row-reverse' : 'flex-row'} transition-all duration-300 animate-in fade-in slide-in-from-bottom-2`}
-                style={{ animationDelay: `${index * 50}ms` }}
-              >
-                <div className="flex-shrink-0">
-                  {message.sender === 'ai' ? (
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-css-orange to-css-red flex items-center justify-center shadow-sm">
-                      <img src={cssIpresIcon} alt="IA" className="w-4 h-4" />
+        {/* Chat Area */}
+        <div className="flex-1 overflow-hidden">
+          <ScrollArea className="h-full">
+            <div className="max-w-4xl mx-auto px-6 py-8">
+              {/* Welcome Message & Suggestions */}
+              {showSuggestions && messages.length === 0 && (
+                <div className="mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                  <div className="text-center mb-8">
+                    <div className="w-20 h-20 mx-auto mb-4 rounded-3xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-2xl">
+                      <Sparkles className="w-10 h-10 text-white" />
                     </div>
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center">
-                      <User className="w-4 h-4 text-white" />
-                    </div>
-                  )}
-                </div>
-                
-                <div className={`flex-1 ${message.sender === 'user' ? 'text-right' : 'text-left'}`}>
-                  <div className={`inline-block max-w-[85%] transform transition-all duration-200 hover:scale-[1.02] ${
-                    message.sender === 'user' 
-                      ? 'bg-css-blue text-white rounded-2xl rounded-tr-md px-4 py-3 shadow-sm hover:shadow-md' 
-                      : 'bg-gray-100 text-gray-900 rounded-2xl rounded-tl-md px-4 py-3 shadow-sm'
-                  }`}>
-                    <p className={`text-[15px] leading-relaxed break-words ${
-                      message.sender === 'user' ? 'text-white' : 'text-gray-900'
-                    }`} style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}>
-                      {message.content}
-                    </p>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-2">Bienvenue sur CSS-IPRES Assistant</h2>
+                    <p className="text-gray-600 max-w-2xl mx-auto">Votre assistant IA spécialisé dans les questions de pension, retraite et cotisations sociales. Posez-moi vos questions !</p>
                   </div>
-                  <p className={`text-xs mt-1 opacity-0 group-hover:opacity-100 transition-opacity ${
-                    message.sender === 'user' ? 'text-gray-500' : 'text-gray-400'
-                  }`}>
-                    {message.timestamp.toLocaleTimeString('fr-FR', { 
-                      hour: '2-digit', 
-                      minute: '2-digit' 
-                    })}
-                  </p>
-                </div>
-              </div>
-            ))}
-            
-            {isTyping && (
-              <div className="group flex gap-3 flex-row hover:bg-gray-50/50 -mx-4 px-4 py-3 rounded-lg transition-all duration-300 animate-in fade-in slide-in-from-bottom-2">
-                <div className="flex-shrink-0">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-css-orange to-css-red flex items-center justify-center shadow-sm animate-pulse">
-                    <img src={cssIpresIcon} alt="IA" className="w-4 h-4" />
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                    {quickSuggestions.map((suggestion, index) => (
+                      <Card 
+                        key={index}
+                        className="p-4 cursor-pointer hover:shadow-lg transition-all duration-200 border-gray-200/60 hover:border-blue-200 hover:bg-gradient-to-r hover:from-blue-50/50 hover:to-indigo-50/30 group"
+                        onClick={() => handleSendMessage(suggestion.text)}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="text-2xl">{suggestion.icon}</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-gray-900 group-hover:text-blue-700 transition-colors">{suggestion.text}</p>
+                            <p className="text-xs text-gray-500 mt-1">{suggestion.category}</p>
+                          </div>
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Send className="w-4 h-4 text-blue-600" />
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
                   </div>
                 </div>
-                <div className="flex-1 text-left">
-                  <div className="inline-block py-2">
-                    <div className="flex items-center gap-3 text-gray-500">
-                      <div className="flex gap-1">
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+              )}
+
+              {/* Messages */}
+              <div className="space-y-6">
+                {messages.map((message, index) => (
+                  <div
+                    key={message.id}
+                    className={`group flex gap-4 ${message.sender === 'user' ? 'flex-row-reverse' : 'flex-row'} animate-in fade-in slide-in-from-bottom-2 duration-500`}
+                    style={{ animationDelay: `${index * 100}ms` }}
+                  >
+                    <div className="flex-shrink-0">
+                      {message.sender === 'ai' ? (
+                        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-lg">
+                          <img src={cssIpresIcon} alt="IA" className="w-5 h-5" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
+                          <User className="w-5 h-5 text-white" />
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className={`flex-1 ${message.sender === 'user' ? 'text-right' : 'text-left'}`}>
+                      <div className={`inline-block max-w-[85%] group/message ${message.sender === 'user' ? 'ml-auto' : 'mr-auto'}`}>
+                        <div className={`rounded-3xl px-6 py-4 shadow-lg transition-all duration-200 hover:shadow-xl ${
+                          message.sender === 'user' 
+                            ? 'bg-gradient-to-r from-css-blue to-blue-600 text-white rounded-tr-lg' 
+                            : 'bg-white border border-gray-200/60 text-gray-900 rounded-tl-lg'
+                        }`}>
+                          {message.sender === 'ai' ? (
+                            <div className="text-[15px] leading-relaxed break-words prose prose-sm max-w-none">
+                              <ReactMarkdown
+                                components={{
+                                  p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                                  strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
+                                  ul: ({ children }) => <ul className="list-disc pl-6 mb-3 space-y-1">{children}</ul>,
+                                  li: ({ children }) => <li className="text-gray-800">{children}</li>,
+                                  h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                                  h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                                  h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                                }}
+                              >
+                                {message.content}
+                              </ReactMarkdown>
+                            </div>
+                          ) : (
+                            <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+                              {message.content}
+                            </p>
+                          )}
+                        </div>
+                        
+                        {/* Message Actions */}
+                        <div className={`flex items-center gap-2 mt-2 opacity-100 transition-all duration-200 ${
+                          message.sender === 'user' ? 'justify-end' : 'justify-start'
+                        }`}>
+                          <span className="text-xs text-gray-400">
+                            {message.timestamp.toLocaleTimeString('fr-FR', { 
+                              hour: '2-digit', 
+                              minute: '2-digit' 
+                            })}
+                          </span>
+                          
+                          {message.sender === 'ai' && (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 hover:bg-gray-100 rounded-lg"
+                                onClick={() => copyMessage(message.content)}
+                              >
+                                <Copy className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`h-7 w-7 p-0 rounded-lg ${
+                                  message.satisfaction === true
+                                    ? 'bg-green-100 text-green-600 hover:bg-green-200' 
+                                    : 'hover:bg-gray-100'
+                                }`}
+                                onClick={() => recordSatisfaction(message.id, true)}
+                                title="Réponse satisfaisante"
+                              >
+                                <ThumbsUp className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`h-7 w-7 p-0 rounded-lg ${
+                                  message.satisfaction === false
+                                    ? 'bg-red-100 text-red-600 hover:bg-red-200' 
+                                    : 'hover:bg-gray-100'
+                                }`}
+                                onClick={() => recordSatisfaction(message.id, false)}
+                                title="Réponse non satisfaisante"
+                              >
+                                <ThumbsDown className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-sm text-gray-400 animate-pulse">CSS-IPRES Assistant réfléchit...</span>
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
-            
-              <div ref={messagesEndRef} />
+                ))}
+                
+                {/* Typing Indicator */}
+                {isTyping && (
+                  <div className="group flex gap-4 flex-row animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="flex-shrink-0">
+                      <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-lg animate-pulse">
+                        <Brain className="w-5 h-5 text-white" />
+                      </div>
+                    </div>
+                    <div className="flex-1 text-left">
+                      <div className="inline-block bg-white border border-gray-200/60 rounded-3xl rounded-tl-lg px-6 py-4 shadow-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="flex gap-1">
+                            <div className="w-2 h-2 bg-css-blue rounded-full animate-bounce"></div>
+                            <div className="w-2 h-2 bg-css-blue rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                            <div className="w-2 h-2 bg-css-blue rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                          </div>
+                          <span className="text-sm text-gray-600 font-medium">CSS-IPRES Assistant réfléchit...</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                
+                <div ref={messagesEndRef} />
               </div>
             </div>
           </ScrollArea>
         </div>
 
-        {/* Zone de Saisie Fixe */}
-           <div className={`fixed bottom-0 right-0 z-40 bg-gradient-to-t from-white via-white to-white/95 backdrop-blur-sm border-t border-gray-200/80 transition-all duration-300 ${
-             sidebarOpen ? 'left-64' : 'left-0'
-           } md:left-64`}>
-             <div className="max-w-4xl mx-auto px-6 py-6">
-             <div className="relative">
-              <div className={`input-container flex items-end gap-4 bg-gradient-to-r from-gray-50 to-white rounded-3xl p-5 border-2 transition-all duration-300 transform ${
-                 isInputFocused 
-                   ? 'border-css-blue ring-4 ring-css-blue/10 shadow-xl scale-[1.02]' 
-                   : 'border-gray-200/60 shadow-lg hover:shadow-xl hover:scale-[1.01]'
-               }`}>
-                 <div className="flex-1 relative">
-
-                   <Textarea
-                     ref={textareaRef}
-                     value={inputValue}
-                     onChange={(e) => {
-                       setInputValue(e.target.value);
-                     }}
-                     onKeyPress={handleKeyPress}
-                     onFocus={() => setIsInputFocused(true)}
-                     onBlur={() => setIsInputFocused(false)}
-                     placeholder={inputValue.includes('\n') ? '' : 'Écrivez votre message... (Shift+Enter pour nouvelle ligne)'}
-                     className="auto-resize-textarea border-0 bg-transparent text-base placeholder:text-gray-500 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 h-auto min-h-[32px] max-h-[120px] resize-none transition-all duration-300 focus:placeholder-gray-300 font-medium overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent"
-                     disabled={isTyping}
-                     maxLength={500}
-                     rows={1}
-                     style={{ height: '32px' }}
-                   />
-                   {/* Indicateur de caractères avec animation */}
-                    <div className={`char-counter absolute -bottom-1 right-0 text-xs font-medium ${
-                      inputValue.length > 450 ? 'text-red-500 warning' : inputValue.length > 400 ? 'text-orange-500' : 'text-gray-400'
-                    }`}>
-                      {inputValue.length}/500
-                    </div>
-                    
-                    {/* Éléments d'accessibilité */}
-                    <div className="sr-only" aria-live="polite" aria-atomic="true">
-                      {inputValue.length > 450 && `Attention: ${500 - inputValue.length} caractères restants`}
-                      {inputValue.length === 500 && "Limite de caractères atteinte"}
-                    </div>
-                 </div>
-              <Button
-                 onClick={handleSendMessage}
-                 disabled={!inputValue.trim() || isTyping}
-                 size="sm"
-                 className={`rounded-2xl h-10 w-10 p-0 transition-all duration-300 transform hover:scale-110 active:scale-95 ${
-                   inputValue.trim() && !isTyping
-                     ? 'bg-gradient-to-r from-css-blue to-blue-600 hover:from-css-blue/90 hover:to-blue-500 text-white shadow-lg hover:shadow-xl'
-                     : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                 }`}
-               >
-                 {isTyping ? (
-                   <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
-                 ) : (
-                   <Send className={`w-4 h-4 transition-transform duration-200 ${
-                     inputValue.trim() && !isTyping ? 'hover:translate-x-0.5' : ''
-                   }`} />
-                 )}
-               </Button>
+        {/* Input Area */}
+        <div className="bg-white/80 backdrop-blur-xl border-t border-gray-200/60 p-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="relative">
+              <div className={`flex items-end gap-4 bg-white rounded-3xl p-4 border-2 transition-all duration-300 shadow-lg ${
+                isInputFocused 
+                  ? 'border-css-blue ring-4 ring-css-blue/10 shadow-xl' 
+                  : 'border-gray-200/60 hover:border-gray-300 hover:shadow-xl'
+              }`}>
+                <div className="flex-1 relative">
+                  <Textarea
+                    ref={textareaRef}
+                    value={inputValue}
+                    onChange={(e) => setInputValue(e.target.value)}
+                    onKeyPress={handleKeyPress}
+                    onFocus={() => setIsInputFocused(true)}
+                    onBlur={() => setIsInputFocused(false)}
+                    placeholder="Écrivez votre message... (Shift+Enter pour nouvelle ligne)"
+                    className="border-0 bg-transparent text-base placeholder:text-gray-500 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 h-auto min-h-[44px] max-h-[120px] resize-none transition-all duration-300 font-medium"
+                    disabled={isTyping}
+                    maxLength={500}
+                    rows={1}
+                  />
+                  
+                  {/* Character Counter */}
+                  <div className={`absolute -bottom-1 right-0 text-xs font-medium transition-colors ${
+                    inputValue.length > 450 ? 'text-red-500' : inputValue.length > 400 ? 'text-orange-500' : 'text-gray-400'
+                  }`}>
+                    {inputValue.length}/500
+                  </div>
+                </div>
+                
+                {/* Voice Recording Button */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`rounded-2xl h-11 w-11 p-0 transition-all duration-200 ${
+                    isVoiceRecording ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'hover:bg-gray-100'
+                  }`}
+                  onClick={() => setIsVoiceRecording(!isVoiceRecording)}
+                >
+                  {isVoiceRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                </Button>
+                
+                {/* Send Button */}
+                <Button
+                  onClick={() => handleSendMessage()}
+                  disabled={!inputValue.trim() || isTyping}
+                  size="sm"
+                  className={`rounded-2xl h-11 w-11 p-0 transition-all duration-300 transform hover:scale-110 active:scale-95 ${
+                    inputValue.trim() && !isTyping
+                      ? 'bg-gradient-to-r from-css-blue to-blue-600 hover:from-css-blue/90 hover:to-blue-500 text-white shadow-lg hover:shadow-xl'
+                      : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  }`}
+                >
+                  {isTyping ? (
+                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />
+                  ) : (
+                    <Send className="w-5 h-5" />
+                  )}
+                </Button>
+              </div>
             </div>
-          </div>
-            <p className="text-xs text-gray-400 mt-3 text-center">
-              CSS-IPRES Assistant peut faire des erreurs. Vérifiez les informations importantes.
+            
+            <p className="text-xs text-gray-500 mt-4 text-center font-medium">
+              🔒 CSS-IPRES Assistant peut faire des erreurs. Vérifiez les informations importantes.
             </p>
           </div>
         </div>

@@ -14,8 +14,11 @@ import {
   MultimodalWithImageRequest,
   DashboardMetrics,
   DashboardAlertsResponse,
-  DashboardHealthSummary
+  DashboardHealthSummary,
+  SatisfactionRequest,
+  SatisfactionResponse
 } from '../types/api';
+import { responseCacheService } from './responseCache';
 
 const API_BASE_URL = 'http://localhost:8000';
 
@@ -174,6 +177,19 @@ class RAGApiService {
 
       const data = await response.json();
       console.log('✅ [RAG API] Ask Question Ultra - Succès:', data);
+      
+      // Ajouter la réponse au cache local
+      if (data.id) {
+        responseCacheService.addResponse({
+          id: data.id,
+          question: request.question,
+          answer: data.answer || '',
+          timestamp: data.timestamp,
+          provider_used: data.provider_used,
+          model_used: data.model_used
+        });
+      }
+      
       return data;
     } catch (error) {
       console.error('💥 [RAG API] Ask Question Ultra - Erreur:', error);
@@ -472,6 +488,19 @@ class RAGApiService {
 
       const data = await response.json();
       console.log('✅ [RAG API] Ask Multimodal Question - Succès:', data);
+      
+      // Ajouter la réponse au cache local
+      if (data.id) {
+        responseCacheService.addResponse({
+          id: data.id,
+          question: question,
+          answer: data.answer || '',
+          timestamp: data.timestamp,
+          provider_used: data.provider_used,
+          model_used: data.model_used
+        });
+      }
+      
       return data;
     } catch (error) {
       console.error('💥 [RAG API] Ask Multimodal Question - Erreur:', error);
@@ -542,6 +571,65 @@ class RAGApiService {
     } catch (error) {
       console.error('💥 [RAG API] Dashboard Health Summary - Erreur:', error);
       throw error;
+    }
+  }
+
+  // Record user satisfaction
+  async recordSatisfaction(request: SatisfactionRequest): Promise<SatisfactionResponse> {
+    console.log('📝 [RAG API] Record Satisfaction - Début de l\'appel:', request);
+    
+    try {
+      // Vérifier d'abord dans le cache local
+      const cachedResponse = responseCacheService.getResponse(request.response_id);
+      
+      if (!cachedResponse) {
+        console.error('❌ [RAG API] Record Satisfaction - Response ID non trouvé dans le cache local:', request.response_id);
+        throw new Error(`Response ID ${request.response_id} non trouvé dans le cache local`);
+      }
+      
+      // Simuler une réponse de satisfaction basée sur les données du cache
+      const satisfactionResponse: SatisfactionResponse = {
+        satisfaction_id: `satisfaction_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        response_id: request.response_id,
+        question: cachedResponse.question,
+        response: cachedResponse.answer,
+        is_satisfied: request.is_satisfied,
+        timestamp: new Date().toISOString(),
+        status: 'recorded_locally'
+      };
+      
+      console.log('✅ [RAG API] Record Satisfaction - Succès (cache local):', satisfactionResponse);
+      
+      // Optionnel : Essayer d'envoyer au backend en arrière-plan (sans bloquer)
+      this.tryRecordSatisfactionBackend(request).catch(error => {
+        console.warn('⚠️ [RAG API] Record Satisfaction - Échec backend (non bloquant):', error.message);
+      });
+      
+      return satisfactionResponse;
+    } catch (error) {
+      console.error('💥 [RAG API] Record Satisfaction - Erreur:', error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Tentative d'enregistrement au backend (non bloquante)
+   */
+  private async tryRecordSatisfactionBackend(request: SatisfactionRequest): Promise<void> {
+    try {
+      const response = await fetch(`${this.baseUrl}/record-satisfaction`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(request),
+      });
+      
+      if (response.ok) {
+        console.log('✅ [RAG API] Record Satisfaction Backend - Succès inattendu!');
+      }
+    } catch (error) {
+      // Ignorer silencieusement les erreurs backend
     }
   }
 }

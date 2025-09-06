@@ -1044,3 +1044,33 @@ Download
     "timestamp": "2025-08-30T16:34:13.789188"
   }
 }
+
+
+=============================================
+
+
+
+curl -X 'POST' \
+  'http://localhost:8000/record-satisfaction' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "response_id": "ffbc037f-d3f4-4ab1-9932-9424500cb791",
+  "is_satisfied": true
+}'
+Request URL
+http://localhost:8000/record-satisfaction
+Server response
+Code	Details
+200	
+Response body
+Download
+{
+  "satisfaction_id": "54821757-79da-41db-8a12-9d0474b3a1c5",
+  "response_id": "ffbc037f-d3f4-4ab1-9932-9424500cb791",
+  "question": "Comment calculer ma pension ?",
+  "response": "Bonjour,\n\nPour calculer le montant de votre pension de retraite à l'IPRES, la formule est la suivante :\n\n**Pension mensuelle = Nombre de points servis × Valeur mensuelle du point**\n\nLe montant de votre pension dépend principalement de deux facteurs :\n*   **La durée de votre cotisation**\n*   **Le niveau de votre salaire** pendant votre carrière\n\nPour pouvoir prétendre à cette pension, vous devez remplir les conditions d'admission :\n*   **Conditions de cotisation :** Avoir cotisé au minimum 10 ans **OU** avoir capitalisé au moins 1 000 points.\n*   **Condition d'âge :** Avoir au moins 60 ans (âge normal). Une retraite anticipée est possible à partir de 55 ans, avec un abattement de 5% par année d'anticipation.\n*   **Condition d'activité :** Avoir cessé toute activité salariée.\n\nLa pension prend effet le premier jour du mois au cours duquel votre demande parvient à l'IPRES.\n\nPour une estimation précise, je vous invite à vous rapprocher directement de l'IPRES avec votre historique de carrière, qui pourra vous communiquer votre nombre total de points acquis et la valeur actuelle du point.",
+  "is_satisfied": true,
+  "timestamp": "2025-09-05T16:42:14.004351",
+  "status": "success"
+}
