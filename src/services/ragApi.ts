@@ -127,7 +127,7 @@ class RAGApiService {
     extractText: boolean = true, 
     generateCaptions: boolean = true
   ): Promise<any> {
-    console.log('🔍 [RAG API] Upload Multimodal - Début:', file.name, { extractText, generateCaptions });
+    console.log('🔍 [RAG API] Upload Multimodal - Début:', file.name, file.type, file.size, 'bytes', { extractText, generateCaptions });
     const formData = new FormData();
     formData.append('file', file);
 
@@ -137,22 +137,50 @@ class RAGApiService {
     });
 
     try {
+      // Vérifier d'abord si l'API est accessible
+      try {
+        await this.healthCheck();
+      } catch (healthError) {
+        console.error('🚨 [RAG API] Upload Multimodal - API inaccessible:', healthError);
+        throw new Error('API inaccessible. Vérifiez que le serveur backend est démarré.');
+      }
+
+      console.log('🔄 [RAG API] Upload Multimodal - Envoi de la requête à:', `${this.baseUrl}/upload-multimodal-document?${params}`);
       const response = await fetch(`${this.baseUrl}/upload-multimodal-document?${params}`, {
         method: 'POST',
         body: formData
       });
-      console.log('📡 [RAG API] Upload Multimodal - Réponse reçue:', response.status, response.statusText);
+      console.log('📡 [RAG API] Upload Multimodal - Réponse brute:', response);
+      console.log('📡 [RAG API] Upload Multimodal - Statut:', response.status, response.statusText);
 
       if (!response.ok) {
         console.error('❌ [RAG API] Upload Multimodal - Échec:', response.statusText);
-        throw new Error('Failed to upload multimodal document');
+        throw new Error(`Échec d'upload du document: ${response.status} ${response.statusText}`);
       }
 
-      const data = await response.json();
-      console.log('✅ [RAG API] Upload Multimodal - Succès:', data);
+      const responseText = await response.text();
+      console.log('📡 [RAG API] Upload Multimodal - Texte de réponse:', responseText);
+      
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('🚨 [RAG API] Upload Multimodal - Erreur de parsing JSON:', parseError);
+        console.error('🚨 [RAG API] Upload Multimodal - Texte reçu:', responseText);
+        throw new Error('Format de réponse invalide');
+      }
+      
+      console.log('✅ [RAG API] Upload Multimodal - Données complètes:', data);
+      
+      // Vérifier si le document a bien été créé
+      if (!data.document_id) {
+        console.warn('⚠️ [RAG API] Upload Multimodal - Pas d\'ID de document dans la réponse:', data);
+        throw new Error('Le document n\'a pas été correctement créé');
+      }
+      
       return data;
     } catch (error) {
-      console.error('💥 [RAG API] Upload Multimodal - Erreur:', error);
+      console.error('💥 [RAG API] Upload Multimodal - Erreur complète:', error);
       throw error;
     }
   }
@@ -314,17 +342,48 @@ class RAGApiService {
   async getMultimodalDocuments(): Promise<MultimodalDocumentsResponse> {
     console.log('🔍 [RAG API] Get Documents - Début de l\'appel vers /multimodal-documents');
     try {
+      // Vérifier d'abord si l'API est accessible
+      try {
+        await this.healthCheck();
+      } catch (healthError) {
+        console.error('🚨 [RAG API] Get Documents - API inaccessible:', healthError);
+        throw new Error('API inaccessible. Vérifiez que le serveur backend est démarré.');
+      }
+      
       const response = await fetch(`${this.baseUrl}/multimodal-documents`);
-      console.log('📡 [RAG API] Get Documents - Réponse reçue:', response.status, response.statusText);
+      console.log('📡 [RAG API] Get Documents - Réponse brute:', response);
+      console.log('📡 [RAG API] Get Documents - Statut:', response.status, response.statusText);
+      
       if (!response.ok) {
         console.error('❌ [RAG API] Get Documents - Échec:', response.statusText);
-        throw new Error('Failed to fetch multimodal documents');
+        throw new Error(`Échec de récupération des documents: ${response.status} ${response.statusText}`);
       }
-      const data = await response.json();
+      
+      const responseText = await response.text();
+      console.log('📡 [RAG API] Get Documents - Texte de réponse:', responseText);
+      
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('🚨 [RAG API] Get Documents - Erreur de parsing JSON:', parseError);
+        console.error('🚨 [RAG API] Get Documents - Texte reçu:', responseText);
+        throw new Error('Format de réponse invalide');
+      }
+      
+      console.log('✅ [RAG API] Get Documents - Données complètes:', data);
       console.log('✅ [RAG API] Get Documents - Succès:', data.documents?.length || 0, 'documents trouvés');
+      
+      // Vérifier la structure de la réponse
+      if (!data.documents) {
+        console.warn('⚠️ [RAG API] Get Documents - Structure inattendue:', data);
+        // Créer une structure par défaut si nécessaire
+        return { documents: [], summary: { total_documents: 0, total_chunks: 0, image_documents: 0, text_documents: 0, average_chunks_per_doc: 0, multimodal_capabilities: { supports_images: false, supports_ocr: false, supports_captions: false, supports_hybrid_search: false } } };
+      }
+      
       return data;
     } catch (error) {
-      console.error('💥 [RAG API] Get Documents - Erreur:', error);
+      console.error('💥 [RAG API] Get Documents - Erreur complète:', error);
       throw error;
     }
   }

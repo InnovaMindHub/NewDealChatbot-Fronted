@@ -28,6 +28,7 @@ import {
   RefreshCw,
   Zap,
   Brain,
+  Check,
   Layers,
   Cpu,
   HardDrive,
@@ -63,7 +64,8 @@ const RAGManagementPage: React.FC = () => {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState<string>('');
+  const [uploadStatus, setUploadStatus] = useState<string>('');  
+  const [uploadType, setUploadType] = useState<'multimodal' | 'simple'>('multimodal');
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [isAsking, setIsAsking] = useState(false);
@@ -156,11 +158,37 @@ const RAGManagementPage: React.FC = () => {
 
   const loadDocuments = async () => {
     try {
+      console.log('Début du chargement des documents...');
+      setIsLoading(true);
       const data = await ragApiService.getMultimodalDocuments();
-      setDocuments(data.documents || []);
+      console.log('Réponse du serveur pour les documents:', data);
+      
+      if (data && Array.isArray(data.documents)) {
+        console.log(`${data.documents.length} documents trouvés`);
+        setDocuments(data.documents);
+        setUploadStatus(`${data.documents.length} documents chargés avec succès`);
+      } else {
+        console.warn('Format de réponse inattendu pour les documents:', data);
+        setDocuments([]);
+        setUploadStatus('Aucun document trouvé ou format de réponse inattendu');
+      }
     } catch (error) {
       console.error('Erreur lors du chargement des documents:', error);
+      setUploadStatus('Erreur lors du chargement des documents. Vérifiez la console pour plus de détails.');
+      setDocuments([]);
+    } finally {
+      setIsLoading(false);
+      // Effacer le message de statut après 5 secondes
+      setTimeout(() => {
+        setUploadStatus('');
+      }, 5000);
     }
+  };
+  
+  // Rafraîchir manuellement la liste des documents
+  const handleRefreshDocuments = () => {
+    setUploadStatus('Rafraîchissement de la liste des documents...');
+    loadDocuments();
   };
 
   const handleFileUpload = async (file: File) => {
@@ -174,15 +202,29 @@ const RAGManagementPage: React.FC = () => {
       setUploadStatus('Upload en cours...');
       setUploadProgress(30);
 
-      const result = await ragApiService.uploadMultimodalDocument(file, true, true);
+      let result;
+      if (uploadType === 'multimodal') {
+        result = await ragApiService.uploadMultimodalDocument(file, true, true);
+        console.log('Document multimodal uploadé:', result);
+      } else {
+        result = await ragApiService.uploadDocument(file);
+        console.log('Document simple uploadé:', result);
+      }
 
       setUploadProgress(70);
       setUploadStatus('Traitement du document...');
       setUploadProgress(100);
-      setUploadStatus(`Document uploadé avec succès! ID: ${result.document_id}`);
-      await loadDocuments(); // Recharger la liste des documents
+      setUploadStatus(`Document ${uploadType === 'multimodal' ? 'multimodal' : 'simple'} uploadé avec succès! ID: ${result.document_id}`);
+      
+      // Attendre un peu avant de recharger les documents
+      setTimeout(async () => {
+        console.log('Rechargement des documents après upload...');
+        await loadDocuments(); // Recharger la liste des documents
+        console.log('Documents rechargés');
+      }, 1000);
     } catch (error) {
-      setUploadStatus('Erreur lors de l\'upload: ' + (error as Error).message);
+      console.error(`Erreur complète lors de l\'upload ${uploadType}:`, error);
+      setUploadStatus(`Erreur lors de l\'upload ${uploadType}: ` + (error as Error).message);
     } finally {
       setIsUploading(false);
       setTimeout(() => {
@@ -455,34 +497,117 @@ const RAGManagementPage: React.FC = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-css-blue transition-colors">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    className="hidden"
-                    accept=".pdf,.txt,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleFileUpload(file);
-                    }}
-                  />
-                  <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <p className="text-lg font-medium text-gray-900 mb-2">Glissez-déposez un fichier ici</p>
-                  <p className="text-gray-600 mb-4">ou</p>
-                  <Button 
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading}
-                    className="bg-gradient-to-r from-css-blue to-css-orange hover:from-css-blue/90 hover:to-css-orange/90 text-white border-0"
-                  >
-                    {isUploading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Upload en cours...
-                      </>
+                <div className="space-y-4">
+                  {/* Type d'upload selector */}
+                  <div className="flex flex-col items-center space-y-6 mb-4">
+                    <div className="grid grid-cols-2 gap-4 w-full max-w-md">
+                      <div 
+                        className={`relative cursor-pointer group transition-all duration-300 ${uploadType === 'simple' 
+                          ? 'ring-2 ring-css-blue ring-offset-2' 
+                          : 'hover:bg-gray-50'}`}
+                        onClick={() => setUploadType('simple')}
+                      >
+                        <div className="p-6 border rounded-xl flex flex-col items-center text-center space-y-3 transition-all duration-300 group-hover:shadow-md">
+                          <div className={`p-3 rounded-full ${uploadType === 'simple' ? 'bg-css-blue text-white' : 'bg-gray-100 text-gray-600 group-hover:bg-gray-200'}`}>
+                            <FileText className="h-6 w-6" />
+                          </div>
+                          <div>
+                            <h3 className="font-medium">Document Simple</h3>
+                            <p className="text-xs text-gray-500 mt-1">Traitement standard sans extraction avancée</p>
+                          </div>
+                          {uploadType === 'simple' && (
+                            <div className="absolute top-2 right-2">
+                              <div className="bg-css-blue text-white rounded-full p-1">
+                                <Check className="h-3 w-3" />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div 
+                        className={`relative cursor-pointer group transition-all duration-300 ${uploadType === 'multimodal' 
+                          ? 'ring-2 ring-css-blue ring-offset-2' 
+                          : 'hover:bg-gray-50'}`}
+                        onClick={() => setUploadType('multimodal')}
+                      >
+                        <div className="p-6 border rounded-xl flex flex-col items-center text-center space-y-3 transition-all duration-300 group-hover:shadow-md">
+                          <div className={`p-3 rounded-full ${uploadType === 'multimodal' ? 'bg-css-blue text-white' : 'bg-gray-100 text-gray-600 group-hover:bg-gray-200'}`}>
+                            <Image className="h-6 w-6" />
+                          </div>
+                          <div>
+                            <h3 className="font-medium">Document Multimodal</h3>
+                            <p className="text-xs text-gray-500 mt-1">Texte + images avec extraction automatique</p>
+                          </div>
+                          {uploadType === 'multimodal' && (
+                            <div className="absolute top-2 right-2">
+                              <div className="bg-css-blue text-white rounded-full p-1">
+                                <Check className="h-3 w-3" />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Description détaillée du type d'upload sélectionné */}
+                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 w-full max-w-md">
+                      <div className="flex items-start">
+                        <div className="mr-3 mt-1">
+                          {uploadType === 'multimodal' ? (
+                            <Image className="h-5 w-5 text-css-blue" />
+                          ) : (
+                            <FileText className="h-5 w-5 text-css-blue" />
+                          )}
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-sm">
+                            {uploadType === 'multimodal' ? 'Document Multimodal' : 'Document Simple'}
+                          </h4>
+                          <p className="text-sm text-gray-600 mt-1">
+                              {uploadType === 'multimodal' 
+                                ? "Les documents multimodaux combinent texte et images avec extraction automatique de contenu et génération de légendes."
+                                : "Les documents simples sont traités sans extraction avancée d'images ou génération de légendes."}
+                            </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Zone de drop */}
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-css-blue transition-colors">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.txt,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleFileUpload(file);
+                      }}
+                    />
+                    {uploadType === 'multimodal' ? (
+                      <Image className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                     ) : (
-                      'Sélectionner un fichier'
+                      <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                     )}
-                  </Button>
+                    <p className="text-lg font-medium text-gray-900 mb-2">Glissez-déposez un fichier ici</p>
+                    <p className="text-gray-600 mb-4">ou</p>
+                    <Button 
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                      className="bg-gradient-to-r from-css-blue to-css-orange hover:from-css-blue/90 hover:to-css-orange/90 text-white border-0"
+                    >
+                      {isUploading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Upload en cours...
+                        </>
+                      ) : (
+                        'Sélectionner un fichier'
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {isUploading && (
@@ -609,16 +734,39 @@ const RAGManagementPage: React.FC = () => {
               {/* Documents Tab */}
               {selectedTab === 'documents' && (
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Database className="h-5 w-5" />
-                  Gestion des Documents
-                </CardTitle>
-                <CardDescription>
-                  Visualisez et gérez tous les documents de votre base de connaissances
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Database className="h-5 w-5" />
+                    Gestion des Documents
+                  </CardTitle>
+                  <CardDescription>
+                    Visualisez et gérez tous les documents de votre base de connaissances
+                  </CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleRefreshDocuments}
+                  disabled={isLoading}
+                >
+                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                  Rafraîchir
+                </Button>
               </CardHeader>
               <CardContent>
+                {uploadStatus && (
+                  <Alert className="mb-4 bg-blue-50 border-blue-200">
+                    <div className="flex items-center gap-2">
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+                      ) : (
+                        <CheckCircle className="h-4 w-4 text-green-500" />
+                      )}
+                      <AlertDescription>{uploadStatus}</AlertDescription>
+                    </div>
+                  </Alert>
+                )}
                 <div className="space-y-4">
                   {documents.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">

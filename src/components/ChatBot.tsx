@@ -1,17 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Bot, User, ExternalLink } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User, ExternalLink, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ragApiService } from '@/services/ragApi';
 import { useNavigate } from 'react-router-dom';
+import { SatisfactionRequest } from '@/types/api';
 
 interface Message {
   id: number;
   text: string;
   isBot: boolean;
   timestamp: Date;
+  response_id?: string;
+  satisfaction?: boolean | null;
 }
 
 const ChatBot = () => {
@@ -78,7 +81,8 @@ const ChatBot = () => {
           id: prev.length,
           text: response.answer || "Je n'ai pas pu traiter votre demande. Veuillez réessayer.",
           isBot: true,
-          timestamp: new Date()
+          timestamp: new Date(),
+          response_id: response.id // Store response ID for satisfaction tracking
         };
         return [...withoutLoading, botResponse];
       });
@@ -120,6 +124,34 @@ const ChatBot = () => {
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleSendMessage();
+    }
+  };
+
+  const handleSatisfaction = async (messageId: number, isSatisfied: boolean) => {
+    const message = messages.find(msg => msg.id === messageId);
+    if (!message || !message.response_id) {
+      console.error('Message ou response_id introuvable');
+      return;
+    }
+
+    try {
+      const request: SatisfactionRequest = {
+        response_id: message.response_id,
+        is_satisfied: isSatisfied
+      };
+      
+      await ragApiService.recordSatisfaction(request);
+      
+      // Mettre à jour l'état local
+      setMessages(prev => prev.map(msg => 
+        msg.id === messageId 
+          ? { ...msg, satisfaction: isSatisfied }
+          : msg
+      ));
+      
+      console.log('Satisfaction enregistrée avec succès');
+    } catch (error) {
+      console.error('Erreur lors de l\'enregistrement de la satisfaction:', error);
     }
   };
 
@@ -192,13 +224,35 @@ const ChatBot = () => {
                       }`}
                     >
                       <p className="text-sm leading-relaxed">{message.text}</p>
-                      <div className={`text-xs mt-1 ${
+                      <div className={`flex justify-between items-center text-xs mt-1 ${
                         message.isBot ? 'text-muted-foreground' : 'text-white/70'
                       }`}>
-                        {message.timestamp.toLocaleTimeString('fr-FR', {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
+                        <div>
+                          {message.timestamp.toLocaleTimeString('fr-FR', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </div>
+                        {message.isBot && (
+                          <div className="flex gap-2">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className={`h-6 w-6 rounded-full ${message.satisfaction === true ? 'bg-green-100 text-green-600' : ''}`}
+                              onClick={() => handleSatisfaction(message.id, true)}
+                            >
+                              <ThumbsUp className="h-3 w-3" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className={`h-6 w-6 rounded-full ${message.satisfaction === false ? 'bg-red-100 text-red-600' : ''}`}
+                              onClick={() => handleSatisfaction(message.id, false)}
+                            >
+                              <ThumbsDown className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     </div>
                     {!message.isBot && (
