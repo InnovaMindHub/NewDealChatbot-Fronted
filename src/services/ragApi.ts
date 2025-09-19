@@ -231,6 +231,12 @@ class RAGApiService {
     onChunk: (chunk: StreamChunk) => void
   ): Promise<void> {
     console.log('🔍 [RAG API] Ask Question Stream - Début:', request);
+    
+    // Variables pour reconstruire la réponse complète
+    let responseId: string | null = null;
+    let fullAnswer = '';
+    let responseMetadata: any = {};
+    
     try {
       const response = await fetch(`${this.baseUrl}/ask-question-stream-ultra`, {
         method: 'POST',
@@ -272,11 +278,60 @@ class RAGApiService {
                 const jsonStr = line.slice(6);
                 if (jsonStr.trim() === '[DONE]') {
                   console.log('🏁 [RAG API] Ask Question Stream - Signal de fin reçu');
+                  
+                  // Sauvegarder la réponse complète dans le cache si on a un ID
+                  if (responseId) {
+                    console.log('💾 [RAG API] Sauvegarde de la réponse complète dans le cache:', responseId);
+                    responseCacheService.addResponse({
+                      id: responseId,
+                      question: request.question,
+                      answer: fullAnswer,
+                      timestamp: responseMetadata.timestamp || new Date().toISOString(),
+                      provider_used: responseMetadata.provider || 'unknown',
+                      model_used: responseMetadata.model || 'unknown'
+                    });
+                  } else {
+                    console.warn('⚠️ [RAG API] Pas d\'ID de réponse trouvé pour la sauvegarde dans le cache');
+                  }
+                  
                   return;
                 }
                 const data = JSON.parse(jsonStr);
                 chunkCount++;
                 console.log(`📦 [RAG API] Ask Question Stream - Chunk ${chunkCount}:`, data);
+                
+                // Extraire l'ID et les métadonnées selon le type de chunk
+                if (data.type === 'init' && data.metadata?.id) {
+                  responseId = data.metadata.id;
+                  responseMetadata = { ...responseMetadata, ...data.metadata };
+                  console.log('🆔 [RAG API] ID de réponse trouvé:', responseId);
+                }
+                
+                // Accumuler le contenu
+                if (data.type === 'chunk' && data.content) {
+                  fullAnswer += data.content;
+                }
+                
+                // Métadonnées finales et sauvegarde
+                if (data.type === 'final' && data.metadata) {
+                  responseMetadata = { ...responseMetadata, ...data.metadata };
+                  
+                  // Sauvegarder immédiatement après le chunk final
+                  if (responseId) {
+                    console.log('💾 [RAG API] Sauvegarde de la réponse complète dans le cache (chunk final):', responseId);
+                    responseCacheService.addResponse({
+                      id: responseId,
+                      question: request.question,
+                      answer: fullAnswer,
+                      timestamp: responseMetadata.timestamp || new Date().toISOString(),
+                      provider_used: responseMetadata.provider || 'unknown',
+                      model_used: responseMetadata.model || 'unknown'
+                    });
+                  } else {
+                    console.warn('⚠️ [RAG API] Pas d\'ID de réponse trouvé pour la sauvegarde dans le cache (chunk final)');
+                  }
+                }
+                
                 onChunk(data);
               } catch (e) {
                 console.warn('⚠️ [RAG API] Ask Question Stream - Échec parsing chunk:', line, e);

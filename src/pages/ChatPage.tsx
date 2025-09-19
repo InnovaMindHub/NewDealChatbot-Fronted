@@ -194,6 +194,72 @@ const ChatPage = () => {
     setEditingTitle('');
   };
 
+  const generateAIResponseStream = async (userMessage: string, messageId: string, chatId: string): Promise<void> => {
+    let streamedContent = '';
+    let finalResponseId = '';
+    
+    try {
+      await ragApiService.askQuestionStreamUltra(
+        {
+          question: userMessage,
+          ...(chatConfig.provider && { provider: chatConfig.provider as Provider }),
+          top_k: chatConfig.topK,
+          temperature: chatConfig.temperature,
+          max_tokens: chatConfig.maxTokens
+        },
+        (chunk) => {
+          if (chunk.content) {
+            streamedContent += chunk.content;
+            
+            // Mettre à jour le message en temps réel
+            setMessages(prev => prev.map(msg => 
+              msg.id === messageId 
+                ? { ...msg, content: streamedContent }
+                : msg
+            ));
+            
+            // Mettre à jour dans le stockage local
+            chatStorageService.updateMessage(chatId, messageId, {
+              content: streamedContent
+            });
+          }
+          
+          if (chunk.metadata?.id) {
+            finalResponseId = chunk.metadata.id;
+          }
+        }
+      );
+      
+      // Mettre à jour avec l'ID de réponse final
+      if (finalResponseId) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, response_id: finalResponseId }
+            : msg
+        ));
+        
+        chatStorageService.updateMessage(chatId, messageId, {
+          response_id: finalResponseId
+        });
+      }
+      
+    } catch (error) {
+      console.error('Erreur lors du streaming:', error);
+      // En cas d'erreur, afficher un message d'erreur
+      const errorMessage = '⚠️ Désolé, une erreur s\'est produite lors de la génération de la réponse. Veuillez réessayer.';
+      
+      setMessages(prev => prev.map(msg => 
+        msg.id === messageId 
+          ? { ...msg, content: errorMessage }
+          : msg
+      ));
+      
+      chatStorageService.updateMessage(chatId, messageId, {
+        content: errorMessage
+      });
+    }
+  };
+
   const generateAIResponse = async (userMessage: string): Promise<{ answer: string; response_id: string }> => {
     try {
       let response;
@@ -228,16 +294,31 @@ const ChatPage = () => {
             };
             
           case 'ask-question-stream-ultra':
-            response = await ragApiService.askQuestionUltra({
-              question: userMessage,
-              ...(chatConfig.provider && { provider: chatConfig.provider as Provider }),
-              top_k: chatConfig.topK,
-              temperature: chatConfig.temperature,
-              max_tokens: chatConfig.maxTokens
-            });
+            // Pour le streaming, nous devons gérer différemment
+            let streamedAnswer = '';
+            let streamResponseId = '';
+            
+            await ragApiService.askQuestionStreamUltra(
+              {
+                question: userMessage,
+                ...(chatConfig.provider && { provider: chatConfig.provider as Provider }),
+                top_k: chatConfig.topK,
+                temperature: chatConfig.temperature,
+                max_tokens: chatConfig.maxTokens
+              },
+              (chunk) => {
+                 if (chunk.content) {
+                   streamedAnswer += chunk.content;
+                 }
+                 if (chunk.metadata?.id) {
+                   streamResponseId = chunk.metadata.id;
+                 }
+               }
+            );
+            
             return { 
-              answer: response.answer || 'Désolé, je n\'ai pas pu générer une réponse.',
-              response_id: response.id || Date.now().toString()
+              answer: streamedAnswer || 'Désolé, je n\'ai pas pu générer une réponse.',
+              response_id: streamResponseId || Date.now().toString()
             };
           
         default:
@@ -282,18 +363,35 @@ const ChatPage = () => {
     setShowSuggestions(false);
 
     try {
-      const aiResponse = await generateAIResponse(cleanedInput);
-      
-      // Ajouter la réponse IA
-      const aiMessage = chatStorageService.addMessage(currentChat.id, {
-        content: aiResponse.answer,
-        sender: 'ai',
-        response_id: aiResponse.response_id,
-        satisfaction: null
-      });
+      // Pour le streaming, créer immédiatement un message AI vide
+      if (chatConfig.enableStreaming && chatConfig.endpoint === 'ask-question-stream-ultra') {
+        const aiMessage = chatStorageService.addMessage(currentChat.id, {
+          content: '',
+          sender: 'ai',
+          response_id: `temp_${Date.now()}`,
+          satisfaction: null
+        });
+        
+        // Mettre à jour l'état local avec le message vide
+        setMessages(prev => [...prev, aiMessage]);
+        
+        // Démarrer le streaming
+        await generateAIResponseStream(cleanedInput, aiMessage.id, currentChat.id);
+      } else {
+        // Mode non-streaming (ancien comportement)
+        const aiResponse = await generateAIResponse(cleanedInput);
+        
+        // Ajouter la réponse IA
+        const aiMessage = chatStorageService.addMessage(currentChat.id, {
+          content: aiResponse.answer,
+          sender: 'ai',
+          response_id: aiResponse.response_id,
+          satisfaction: null
+        });
 
-      // Mettre à jour l'état local
-      setMessages(prev => [...prev, aiMessage]);
+        // Mettre à jour l'état local
+        setMessages(prev => [...prev, aiMessage]);
+      }
       
       // Mettre à jour la liste des chats
       setChats(chatStorageService.getChats());
@@ -332,24 +430,43 @@ const ChatPage = () => {
   };
 
   const recordSatisfaction = async (messageId: string, isSatisfied: boolean) => {
+    console.log('🔍 [recordSatisfaction] Début - messageId:', messageId, 'isSatisfied:', isSatisfied);
+    
     const message = messages.find(msg => msg.id === messageId);
-    if (!message || !message.response_id || !activeChat) {
-      console.error('Message, response_id ou chat actif introuvable');
+    console.log('🔍 [recordSatisfaction] Message trouvé:', message);
+    
+    if (!message) {
+      console.error('❌ [recordSatisfaction] Message introuvable pour l\'ID:', messageId);
       return;
+    }
+    
+    if (!activeChat) {
+      console.error('❌ [recordSatisfaction] Aucun chat actif');
+      return;
+    }
+    
+    if (!message.response_id) {
+      console.warn('⚠️ [recordSatisfaction] response_id manquant, utilisation d\'un ID temporaire');
+      // Créer un response_id temporaire basé sur l'ID du message
+      message.response_id = `temp_${messageId}_${Date.now()}`;
     }
 
     try {
+      console.log('📤 [recordSatisfaction] Envoi de la requête avec response_id:', message.response_id);
+      
       const request: SatisfactionRequest = {
         response_id: message.response_id,
         is_satisfied: isSatisfied
       };
       
       await ragApiService.recordSatisfaction(request);
+      console.log('✅ [recordSatisfaction] Requête API réussie');
       
       // Mettre à jour dans localStorage
       chatStorageService.updateMessage(activeChat.id, messageId, {
         satisfaction: isSatisfied
       });
+      console.log('✅ [recordSatisfaction] localStorage mis à jour');
       
       // Mettre à jour l'état local
       setMessages(prev => prev.map(msg => 
@@ -357,13 +474,32 @@ const ChatPage = () => {
           ? { ...msg, satisfaction: isSatisfied }
           : msg
       ));
+      console.log('✅ [recordSatisfaction] État local mis à jour');
       
       // Mettre à jour la liste des chats
       setChats(chatStorageService.getChats());
       
-      console.log('Satisfaction enregistrée avec succès');
+      console.log('🎉 [recordSatisfaction] Satisfaction enregistrée avec succès');
     } catch (error) {
-      console.error('Erreur lors de l\'enregistrement de la satisfaction:', error);
+      console.error('❌ [recordSatisfaction] Erreur lors de l\'enregistrement:', error);
+      
+      // Même en cas d'erreur API, mettre à jour localement
+      try {
+        chatStorageService.updateMessage(activeChat.id, messageId, {
+          satisfaction: isSatisfied
+        });
+        
+        setMessages(prev => prev.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, satisfaction: isSatisfied }
+            : msg
+        ));
+        
+        setChats(chatStorageService.getChats());
+        console.log('✅ [recordSatisfaction] Mise à jour locale effectuée malgré l\'erreur API');
+      } catch (localError) {
+        console.error('❌ [recordSatisfaction] Erreur lors de la mise à jour locale:', localError);
+      }
     }
   };
 
@@ -630,7 +766,7 @@ const ChatPage = () => {
 
               {/* Messages */}
               <div className="space-y-6">
-                {messages.map((message, index) => (
+                {messages.filter(message => message.sender === 'user' || message.content.trim()).map((message, index) => (
                   <div
                     key={message.id}
                     className={`group flex gap-4 ${message.sender === 'user' ? 'flex-row-reverse' : 'flex-row'} animate-in fade-in slide-in-from-bottom-2 duration-500`}
@@ -689,7 +825,7 @@ const ChatPage = () => {
                             })}
                           </span>
                           
-                          {message.sender === 'ai' && (
+                          {message.sender === 'ai' && message.content.trim() && (
                             <div className="flex items-center gap-1">
                               <Button
                                 variant="ghost"
@@ -702,28 +838,28 @@ const ChatPage = () => {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className={`h-7 w-7 p-0 rounded-lg ${
+                                className={`h-8 w-8 p-0 rounded-lg border transition-all duration-200 ${
                                   message.satisfaction === true
-                                    ? 'bg-green-100 text-green-600 hover:bg-green-200' 
-                                    : 'hover:bg-gray-100'
+                                    ? 'bg-green-100 text-green-600 hover:bg-green-200 border-green-300' 
+                                    : 'hover:bg-gray-100 border-gray-200 text-gray-600 hover:text-green-600'
                                 }`}
                                 onClick={() => recordSatisfaction(message.id, true)}
                                 title="Réponse satisfaisante"
                               >
-                                <ThumbsUp className="w-3 h-3" />
+                                <ThumbsUp className="w-4 h-4" />
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className={`h-7 w-7 p-0 rounded-lg ${
+                                className={`h-8 w-8 p-0 rounded-lg border transition-all duration-200 ${
                                   message.satisfaction === false
-                                    ? 'bg-red-100 text-red-600 hover:bg-red-200' 
-                                    : 'hover:bg-gray-100'
+                                    ? 'bg-red-100 text-red-600 hover:bg-red-200 border-red-300' 
+                                    : 'hover:bg-gray-100 border-gray-200 text-gray-600 hover:text-red-600'
                                 }`}
                                 onClick={() => recordSatisfaction(message.id, false)}
                                 title="Réponse non satisfaisante"
                               >
-                                <ThumbsDown className="w-3 h-3" />
+                                <ThumbsDown className="w-4 h-4" />
                               </Button>
                             </div>
                           )}
@@ -737,8 +873,8 @@ const ChatPage = () => {
                 {isTyping && (
                   <div className="group flex gap-4 flex-row animate-in fade-in slide-in-from-bottom-2 duration-300">
                     <div className="flex-shrink-0">
-                      <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-lg animate-pulse">
-                        <Brain className="w-5 h-5 text-white" />
+                      <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-css-orange via-css-red to-pink-500 flex items-center justify-center shadow-lg">
+                        <Lightbulb className="w-5 h-5 text-white" />
                       </div>
                     </div>
                     <div className="flex-1 text-left">
@@ -749,7 +885,8 @@ const ChatPage = () => {
                             <div className="w-2 h-2 bg-css-blue rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
                             <div className="w-2 h-2 bg-css-blue rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                           </div>
-                          <span className="text-sm text-gray-600 font-medium">CSS-IPRES Assistant réfléchit...</span>
+                          {/* <span className="text-sm text-gray-600 font-medium">CSS-IPRES Assistant réfléchit...</span> */}
+                          <span className="text-sm text-gray-600 font-medium"></span>
                         </div>
                       </div>
                     </div>
@@ -817,11 +954,7 @@ const ChatPage = () => {
                       : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                   }`}
                 >
-                  {isTyping ? (
-                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />
-                  ) : (
-                    <Send className="w-5 h-5" />
-                  )}
+                  <Send className="w-5 h-5" />
                 </Button>
               </div>
             </div>

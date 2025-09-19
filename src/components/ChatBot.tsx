@@ -54,51 +54,63 @@ const ChatBot = () => {
     setInputValue('');
 
     // Add loading message
+    const loadingMessageId = messages.length + 2;
     const loadingMessage: Message = {
-      id: messages.length + 2,
-      text: "Je réfléchis...",
+      id: loadingMessageId,
+      text: "LOADING_ANIMATION",
       isBot: true,
       timestamp: new Date()
     };
     setMessages(prev => [...prev, loadingMessage]);
 
     try {
-      // Call RAG API
-      const response = await ragApiService.askMultimodalQuestion(
-        userQuestion,
-        ['document'],
-        false,
-        'deepseek',
-        5,
-        0.7,
-        1000
-      );
+      // Call RAG API with streaming
+      const questionRequest = {
+        question: userQuestion,
+        document_types: ['document'],
+        include_metadata: false,
+        model: 'openai',
+        top_k: 5,
+        temperature: 0.7,
+        max_tokens: 1000
+      };
 
-      // Remove loading message and add real response
-      setMessages(prev => {
-        const withoutLoading = prev.slice(0, -1);
-        const botResponse: Message = {
-          id: prev.length,
-          text: response.answer || "Je n'ai pas pu traiter votre demande. Veuillez réessayer.",
-          isBot: true,
-          timestamp: new Date(),
-          response_id: response.id // Store response ID for satisfaction tracking
-        };
-        return [...withoutLoading, botResponse];
-      });
+      await ragApiService.askQuestionStreamUltra(
+        questionRequest,
+        (chunk) => {
+          if (chunk.content) {
+            setMessages(prev => prev.map(msg => 
+              msg.id === loadingMessageId 
+                ? { 
+                    ...msg, 
+                    text: msg.text === "LOADING_ANIMATION" ? chunk.content : msg.text + chunk.content, 
+                    response_id: chunk.metadata?.id || msg.response_id 
+                  }
+                : msg
+            ));
+          }
+          
+          // Capturer le response_id dès le chunk init
+          if (chunk.type === 'init' && chunk.metadata?.id) {
+            setMessages(prev => prev.map(msg => 
+              msg.id === loadingMessageId 
+                ? { ...msg, response_id: chunk.metadata.id }
+                : msg
+            ));
+          }
+        }
+      );
     } catch (error) {
       console.error('Erreur lors de l\'appel à l\'API RAG:', error);
-      // Remove loading message and add error response
-      setMessages(prev => {
-        const withoutLoading = prev.slice(0, -1);
-        const errorResponse: Message = {
-          id: prev.length,
-          text: "Désolé, je rencontre des difficultés techniques. Veuillez réessayer plus tard.",
-          isBot: true,
-          timestamp: new Date()
-        };
-        return [...withoutLoading, errorResponse];
-      });
+      // Replace loading message with error response
+      setMessages(prev => prev.map(msg => 
+        msg.id === loadingMessageId 
+          ? {
+              ...msg,
+              text: "Désolé, je rencontre des difficultés techniques. Veuillez réessayer plus tard."
+            }
+          : msg
+      ));
     }
   };
 
@@ -223,7 +235,35 @@ const ChatBot = () => {
                           : 'bg-css-orange text-white ml-auto'
                       }`}
                     >
-                      <p className="text-sm leading-relaxed">{message.text}</p>
+                      {message.text === "LOADING_ANIMATION" ? (
+                         <div className="flex items-center justify-center py-2">
+                           <div className="flex space-x-1">
+                             <div className="w-2 h-2 bg-css-orange rounded-full animate-bounce" style={{animationDelay: '0s'}}></div>
+                             <div className="w-2 h-2 bg-css-orange rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                             <div className="w-2 h-2 bg-css-orange rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                           </div>
+                           {/* <span className="ml-2 text-xs text-muted-foreground animate-pulse"></span> */}
+                           <span className="ml-2 text-xs text-muted-foreground animate-pulse"></span>
+                         </div>
+                       ) : (
+                         <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                           {message.text.split('\n').map((line, index) => (
+                             <div key={index} className="mb-1">
+                               {line.includes('**') ? (
+                                 line.split('**').map((part, partIndex) => (
+                                   partIndex % 2 === 1 ? (
+                                     <strong key={partIndex}>{part}</strong>
+                                   ) : (
+                                     <span key={partIndex}>{part}</span>
+                                   )
+                                 ))
+                               ) : (
+                                 line
+                               )}
+                             </div>
+                           ))}
+                         </div>
+                       )}
                       <div className={`flex justify-between items-center text-xs mt-1 ${
                         message.isBot ? 'text-muted-foreground' : 'text-white/70'
                       }`}>
